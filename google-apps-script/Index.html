@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Brikama Area Council - Property Rates Management System</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN for Apps Script -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- QR Code Library for Apps Script client -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <!-- Leaflet Interactive Map & Open Location Code (Plus Codes) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/openlocationcode/1.0.4/openlocationcode.min.js"></script>
+
+  <?!= include('Styles'); ?>
+</head>
+<body class="bg-gray-100 min-h-screen text-gray-800 antialiased">
+
+  <!-- TOAST NOTIFICATION BANNER -->
+  <div id="toastBanner" class="hidden fixed top-4 right-4 z-[10000] bg-[#374151] text-white text-xs px-4 py-2.5 rounded-lg shadow-lg border border-[#d4af37] flex items-center gap-2 max-w-md">
+    <span id="toastMessage"></span>
+  </div>
+
+  <!-- STAFF LOGIN SCREEN (SHOWN BEFORE AUTHENTICATION) -->
+  <div id="loginScreen" class="min-h-screen bg-gray-100 flex flex-col justify-between">
+    <div class="h-1.5 bg-[#d4af37] w-full"></div>
+    <div class="flex-1 flex items-center justify-center p-4 sm:p-6">
+      <div class="w-full max-w-md space-y-4">
+        <div class="bg-white rounded-xl border border-gray-200 shadow-lg overflow-hidden">
+          <div class="bg-[#374151] text-white px-6 py-5 border-b-4 border-[#d4af37] flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-full bg-white flex items-center justify-center p-0.5 border-2 border-[#d4af37] shrink-0 overflow-hidden">
+              <img id="loginLogoImg" alt="Brikama Area Council Logo" class="w-full h-full object-contain rounded-full" />
+            </div>
+            <div>
+              <h1 class="text-base sm:text-lg font-bold tracking-tight">Brikama Area Council</h1>
+              <p class="text-xs text-gray-300 mt-0.5">Property Rates Revenue Portal &middot; Staff Sign In</p>
+            </div>
+          </div>
+
+          <form id="staffLoginForm" action="javascript:void(0);" onsubmit="return handleStaffLogin(event);" novalidate class="p-6 space-y-4">
+            <div id="loginErrorBox" class="hidden p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium"></div>
+
+            <div>
+              <label for="loginIdentifier" class="block text-xs font-semibold text-gray-700 mb-1.5">Staff ID or PIN</label>
+              <input type="text" id="loginIdentifier" required placeholder="e.g. MGR-1001, COL-2001, or 1001" class="w-full px-3.5 py-2.5 text-sm font-mono bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#374151] outline-none" />
+            </div>
+
+            <div>
+              <label for="loginPassword" class="block text-xs font-semibold text-gray-700 mb-1.5">Password</label>
+              <input type="password" id="loginPassword" required placeholder="Enter your officer password" class="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#374151] outline-none" />
+            </div>
+
+            <button type="submit" id="btnLoginSubmit" class="w-full py-2.5 px-4 text-xs font-bold uppercase tracking-wider text-white bg-[#374151] hover:bg-[#4b5563] rounded-lg shadow-sm transition-colors cursor-pointer">
+              Sign In to Portal
+            </button>
+          </form>
+
+          <div class="px-6 py-3 bg-gray-50 border-t border-gray-200 text-[11px] text-gray-500 flex items-center justify-between">
+            <span>Role-Based Access: Manager &amp; Zone Collector</span>
+            <button type="button" onclick="toggleStarterCreds()" class="text-[#374151] font-semibold hover:underline cursor-pointer">Starter Credentials</button>
+          </div>
+
+          <div id="starterCredsBox" class="hidden px-6 pb-4 bg-gray-50 space-y-2 text-[11px]">
+            <div class="p-2 bg-white rounded border border-gray-200 flex items-center justify-between">
+              <div><strong class="text-gray-800">Manager (All Zones):</strong> <span class="font-mono">MGR-1001 / 1001 &middot; manager123</span></div>
+              <button type="button" onclick="fillLoginCreds('MGR-1001','manager123')" class="px-2 py-1 bg-[#374151] text-white rounded text-[10px] font-semibold cursor-pointer">Fill</button>
+            </div>
+            <div class="p-2 bg-white rounded border border-gray-200 flex items-center justify-between">
+              <div><strong class="text-gray-800">Collector (Jabang):</strong> <span class="font-mono">COL-2001 / 2001 &middot; collector123</span></div>
+              <button type="button" onclick="fillLoginCreds('COL-2001','collector123')" class="px-2 py-1 bg-gray-100 text-gray-800 border border-gray-300 rounded text-[10px] font-semibold cursor-pointer">Fill</button>
+            </div>
+            <div class="p-2 bg-white rounded border border-gray-200 flex items-center justify-between">
+              <div><strong class="text-gray-800">Collector (Brusubi):</strong> <span class="font-mono">COL-2002 / 2002 &middot; collector123</span></div>
+              <button type="button" onclick="fillLoginCreds('COL-2002','collector123')" class="px-2 py-1 bg-gray-100 text-gray-800 border border-gray-300 rounded text-[10px] font-semibold cursor-pointer">Fill</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="py-4 text-center text-xs text-gray-500">Brikama Area Council &middot; West Coast Region &middot; Republic of The Gambia</div>
+  </div>
+
+  <!-- AUTHENTICATED PORTAL SHELL -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col" style="display: none;">
+
+  <!-- TOP NAVIGATION HEADER (ASH CHARCOAL THEME) -->
+  <header class="bg-[#374151] text-white shadow-md border-b-4 border-[#d4af37] sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <!-- Official Brikama Area Council Logo -->
+        <div class="w-12 h-12 rounded-full bg-white flex items-center justify-center p-0.5 border-2 border-[#d4af37] shadow-inner shrink-0 overflow-hidden">
+          <img src="data:image/jpeg;base64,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" alt="Brikama Area Council Logo" class="w-full h-full object-contain rounded-full" />
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            BRIKAMA AREA COUNCIL
+            <span class="text-xs bg-[#d4af37] text-gray-900 font-bold px-2 py-0.5 rounded">REVENUE PORTAL</span>
+          </h1>
+          <p class="text-xs text-gray-300">West Coast Region, Republic of The Gambia &middot; Rates &amp; Taxes Division</p>
+        </div>
+      </div>
+
+      <!-- Primary 3-Section Navigation Buttons -->
+      <nav class="flex items-center gap-1 bg-[#1f2937] p-1 rounded-lg border border-gray-600">
+        <button type="button" onclick="switchSection('analytics')" id="navAnalytics" class="zone-tab-btn active">Analytics</button>
+        <button type="button" onclick="switchSection('ledger')" id="navLedger" class="zone-tab-btn">Ledger</button>
+        <button type="button" onclick="switchSection('settings')" id="navSettings" class="zone-tab-btn hidden">Settings</button>
+      </nav>
+
+      <!-- Header Officer Identity, Subtle Async Indicator & Sign Out -->
+      <div class="flex items-center gap-2.5">
+        <div id="globalAsyncStatus" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#1f2937] border border-gray-600 text-[11px] font-medium text-gray-200">
+          <span class="w-3 h-3 border-2 border-[#d4af37] border-t-transparent rounded-full animate-spin inline-block"></span>
+          <span id="globalAsyncLabel">Syncing...</span>
+        </div>
+        <div class="flex items-center gap-2 pl-2">
+          <div class="text-right leading-tight hidden sm:block">
+            <span id="headerUserName" class="text-xs font-bold text-white block">-</span>
+            <span id="headerUserMeta" class="text-[10px] font-mono text-[#d4af37] block">-</span>
+          </div>
+          <button type="button" onclick="handleStaffLogout()" class="px-2.5 py-1.5 text-xs font-semibold text-gray-200 hover:text-white bg-[#1f2937] hover:bg-gray-700 border border-gray-600 rounded-lg cursor-pointer">
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN DASHBOARD CONTENT -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
+    <!-- DISMISSIBLE GLOBAL ERROR BANNER -->
+    <div id="ledgerErrorBanner" class="hidden bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-red-800 shadow-sm">
+      <div class="flex items-start gap-2.5">
+        <svg class="w-4 h-4 text-red-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div>
+          <span class="font-bold block">Sync / Action Notice</span>
+          <span id="ledgerErrorText" class="text-red-700"></span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="retryActiveSync()" class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded font-semibold cursor-pointer">Retry</button>
+        <button type="button" onclick="clearLedgerError()" class="px-2.5 py-1 bg-white border border-red-200 text-red-700 hover:bg-red-100 rounded font-semibold cursor-pointer">Dismiss</button>
+      </div>
+    </div>
+
+    <!-- ==================== SECTION 1: ANALYTICS ==================== -->
+    <section id="sectionAnalytics" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-200">
+        <div>
+          <h2 class="text-lg font-bold text-gray-900">Revenue &amp; Property Rates Analytics</h2>
+          <p id="analyticsSubtitle" class="text-xs text-gray-500 mt-0.5">Loading assessment analytics...</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="analyticsZoneTabs" class="flex flex-wrap items-center gap-1 bg-gray-200/70 p-1 rounded-lg"></div>
+          <span id="analyticsLockedBadge" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-gray-300 text-gray-800"></span>
+          <button type="button" onclick="switchSection('ledger')" class="btn-bac-primary text-xs py-1.5 px-3">Open Ledger &rarr;</button>
+        </div>
+      </div>
+
+      <!-- Analytics KPI Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+          <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Expected Total Revenue</span>
+          <div id="anaExpectedRev" class="text-2xl font-extrabold text-gray-900 mt-2 font-mono">GMD 0</div>
+          <div class="mt-2 pt-2 border-t border-gray-100 flex justify-between text-xs">
+            <span class="text-gray-500">Total Properties</span>
+            <span id="anaTotalProps" class="font-mono font-bold text-gray-900">0 compounds</span>
+          </div>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+          <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Total Rates Collected</span>
+          <div id="anaCollected" class="text-2xl font-extrabold text-gray-900 mt-2 font-mono">GMD 0</div>
+          <div class="mt-2 pt-2 border-t border-gray-100 flex justify-between text-xs">
+            <span class="text-gray-500">Collection Rate</span>
+            <span id="anaCollectionRate" class="font-mono font-bold text-gray-900">0%</span>
+          </div>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+          <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Total Arrears</span>
+          <div id="anaArrears" class="text-2xl font-extrabold text-amber-900 mt-2 font-mono">GMD 0</div>
+          <div class="mt-2 pt-2 border-t border-gray-100 flex justify-between text-xs">
+            <span class="text-gray-500">Accounts in Arrears</span>
+            <span id="anaArrearsCount" class="font-mono font-bold text-amber-900">0</span>
+          </div>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+          <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Pending Invoices</span>
+          <div id="anaPendingInvoices" class="text-2xl font-extrabold text-gray-900 mt-2 font-mono">0</div>
+          <div class="mt-2 pt-2 border-t border-gray-100 flex justify-between text-xs">
+            <span class="text-gray-500">Outstanding Balance</span>
+            <span id="anaOutstanding" class="font-mono font-bold text-gray-900">GMD 0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Properties Classification -->
+      <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm space-y-4">
+        <div>
+          <h3 class="text-sm font-bold text-gray-900">Properties Classification</h3>
+          <p class="text-xs text-gray-500">Value Property Residential (VR), Commercial (CR), and Estate / Leasehold Plots (E/L)</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="p-4 rounded-lg border border-gray-200 bg-gray-50 space-y-2">
+            <div class="text-xs font-bold text-gray-900">Properties in VR (Residential)</div>
+            <div id="anaVrCount" class="text-2xl font-bold font-mono text-gray-900">0</div>
+            <div id="anaVrMeta" class="text-xs text-gray-600 font-mono">0 units</div>
+          </div>
+          <div class="p-4 rounded-lg border border-gray-200 bg-gray-50 space-y-2">
+            <div class="text-xs font-bold text-gray-900">Properties in CR (Commercial)</div>
+            <div id="anaCrCount" class="text-2xl font-bold font-mono text-gray-900">0</div>
+            <div id="anaCrMeta" class="text-xs text-gray-600 font-mono">0 units</div>
+          </div>
+          <div class="p-4 rounded-lg border border-gray-200 bg-gray-50 space-y-2">
+            <div class="text-xs font-bold text-gray-900">Properties in E/L Plots</div>
+            <div id="anaElCount" class="text-2xl font-bold font-mono text-gray-900">0</div>
+            <div id="anaElMeta" class="text-xs text-gray-600 font-mono">0 plots</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Manager-Only Zone-by-Zone Comparison Table -->
+      <div id="analyticsZoneTableCard" class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-gray-900">Zone-by-Zone Revenue &amp; Arrears Summary</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Collection Zone</th>
+                <th class="text-right">Properties</th>
+                <th class="text-right">VR / CR / E/L</th>
+                <th class="text-right">Expected Revenue</th>
+                <th class="text-right">Total Arrears</th>
+                <th class="text-right">Rates Collected</th>
+                <th class="text-right">Pending Invoices</th>
+                <th class="text-right">Open</th>
+              </tr>
+            </thead>
+            <tbody id="analyticsZoneTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 2: LEDGER ==================== -->
+    <section id="sectionLedger" class="hidden space-y-6">
+
+    <!-- ACTIVE ZONE BANNER, ZONE BUTTONS & ADD COMPOUND -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-gray-200">
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 id="activeZoneTitle" class="text-lg font-bold text-gray-900">Jabang Zone Property Rates Ledger</h2>
+          <span class="text-xs bg-gray-200 text-gray-800 font-semibold px-2 py-0.5 rounded">Assessment Year 2026</span>
+        </div>
+        <p id="activeSheetLabel" class="text-xs text-gray-500 mt-0.5">Auto-connecting to Google Sheets Ledger...</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Manager Quick Zone Switcher OR Collector Assigned Zone Badge -->
+        <div id="zoneQuickButtons" class="flex flex-wrap items-center gap-1.5"></div>
+        <div id="collectorZoneLockBadge" class="hidden px-3 py-1.5 rounded-lg bg-gray-100 border border-gray-300 text-xs font-semibold text-gray-800"></div>
+        <button type="button" onclick="openNewPropertyModal()" class="btn-bac-gold text-xs px-3 py-1.5 rounded-lg font-bold flex items-center gap-1 shadow">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          Add New Compound
+        </button>
+      </div>
+    </div>
+
+    <!-- FINANCIAL SUMMARY KPI CARDS -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+        <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Rates Billed</span>
+        <div id="statBilled" class="text-xl sm:text-2xl font-extrabold text-gray-900 mt-1 font-mono">GMD 0</div>
+        <p class="text-[11px] text-gray-500 mt-1" id="statPropertiesCount">Active Zone Ledger</p>
+      </div>
+
+      <div class="bg-white p-4 rounded-xl border border-gray-300 shadow-sm bg-gray-100/70">
+        <span class="text-xs font-semibold text-gray-700 uppercase tracking-wider">Total Revenue Collected</span>
+        <div id="statCollected" class="text-xl sm:text-2xl font-extrabold text-gray-900 mt-1 font-mono">GMD 0</div>
+        <div class="flex items-center gap-1.5 text-[11px] text-gray-700 font-medium mt-1">
+          <span id="statCompliance">0%</span> Compliance
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-xl border border-amber-200 shadow-sm bg-amber-50/30">
+        <span class="text-xs font-semibold text-amber-800 uppercase tracking-wider">Outstanding Balance</span>
+        <div id="statBalance" class="text-xl sm:text-2xl font-extrabold text-amber-900 mt-1 font-mono">GMD 0</div>
+        <p class="text-[11px] text-amber-700 mt-1">Arrears + Uncollected 2026</p>
+      </div>
+
+      <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+        <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Record Status Counts</span>
+        <div class="grid grid-cols-3 gap-1.5 mt-1.5 text-center">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-md py-1 px-1">
+            <div id="statPaidCount" class="text-sm font-extrabold text-emerald-800 font-mono">0</div>
+            <div class="text-[10px] font-semibold text-emerald-700">Paid</div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-md py-1 px-1">
+            <div id="statPartialCount" class="text-sm font-extrabold text-amber-800 font-mono">0</div>
+            <div class="text-[10px] font-semibold text-amber-700">Partial</div>
+          </div>
+          <div class="bg-red-50 border border-red-200 rounded-md py-1 px-1">
+            <div id="statPendingCount" class="text-sm font-extrabold text-red-800 font-mono">0</div>
+            <div class="text-[10px] font-semibold text-red-700">Pending</div>
+          </div>
+        </div>
+        <div class="w-full bg-gray-200 rounded-full h-1.5 mt-2 overflow-hidden">
+          <div id="statProgressBar" class="bg-[#374151] h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SEARCH, FILTER & COMPACT/DETAIL VIEW TOOLBAR -->
+    <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div class="flex-1 relative">
+        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        </div>
+        <input 
+          type="text" 
+          id="searchInput" 
+          placeholder="Search by Compound ID (e.g. JB0001), Owner Name, Tel, or Plus Code..."
+          oninput="handleSearch(this.value)"
+          class="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#374151] focus:border-transparent outline-none"
+        />
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Segmented Status Buttons -->
+        <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-lg shrink-0 overflow-x-auto">
+          <button type="button" onclick="setStatusFilter('ALL')" id="filterALL" class="filter-btn px-2.5 py-1.5 text-xs font-medium rounded-md bg-white text-gray-900 shadow-sm">All</button>
+          <button type="button" onclick="setStatusFilter('PENDING')" id="filterPENDING" class="filter-btn px-2.5 py-1.5 text-xs font-medium rounded-md text-gray-600 hover:text-gray-900">Pending</button>
+          <button type="button" onclick="setStatusFilter('PARTIAL')" id="filterPARTIAL" class="filter-btn px-2.5 py-1.5 text-xs font-medium rounded-md text-gray-600 hover:text-gray-900">Partial</button>
+          <button type="button" onclick="setStatusFilter('PAID')" id="filterPAID" class="filter-btn px-2.5 py-1.5 text-xs font-medium rounded-md text-gray-600 hover:text-gray-900">Paid</button>
+          <button type="button" onclick="setStatusFilter('ARREARS')" id="filterARREARS" class="filter-btn px-2.5 py-1.5 text-xs font-medium rounded-md text-gray-600 hover:text-gray-900">Arrears</button>
+        </div>
+
+        <!-- Compact vs Detail vs Map View Switcher -->
+        <div class="flex items-center gap-1 bg-gray-200/70 p-1 rounded-lg shrink-0">
+          <button type="button" onclick="setLedgerViewMode('compact')" id="btnViewCompact" class="px-2.5 py-1.5 text-xs font-semibold rounded-md bg-[#374151] text-white cursor-pointer">Compact View</button>
+          <button type="button" onclick="setLedgerViewMode('detail')" id="btnViewDetail" class="px-2.5 py-1.5 text-xs font-semibold rounded-md text-gray-600 hover:text-gray-900 cursor-pointer">Detail View</button>
+          <button type="button" onclick="setLedgerViewMode('map')" id="btnViewMap" class="px-2.5 py-1.5 text-xs font-semibold rounded-md text-gray-600 hover:text-gray-900 cursor-pointer inline-flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+            <span>Map View</span>
+          </button>
+        </div>
+
+        <button type="button" onclick="loadProperties()" title="Reload Ledger Data" class="btn-bac-outline px-3 py-1.5 flex items-center gap-1.5 text-xs text-gray-700">
+          <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          <span>Sync</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE MAP VIEW CONTAINER (TOGGLED BY MAP VIEW BUTTON) -->
+    <div id="ledgerMapContainer" class="hidden bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="mapZoneLabel" class="text-xs font-bold text-gray-900">Collector Property Map</span>
+          <span id="mapCountBadge" class="text-[11px] font-mono font-semibold bg-white border border-gray-300 text-gray-700 px-2 py-0.5 rounded-md">0 / 0 mapped</span>
+          <span id="mapSkippedBadge" class="text-[11px] text-gray-500"></span>
+          <span id="mapGpsBadge" class="hidden text-[11px] font-mono font-semibold text-blue-700"></span>
+          <span id="mapHeadingBadge" class="hidden text-[11px] font-mono font-bold text-slate-800"></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-gray-700">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#059669] inline-block"></span>Paid (<span id="mapLegendPaid">0</span>)</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#d97706] inline-block"></span>Partial (<span id="mapLegendPartial">0</span>)</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#dc2626] inline-block"></span>Pending (<span id="mapLegendPending">0</span>)</span>
+        </div>
+      </div>
+
+      <div id="mapLayoutGrid" class="grid grid-cols-1">
+        <div class="relative w-full h-[460px] sm:h-[560px] bg-gray-100">
+          <div id="propertiesMap" class="w-full h-full z-10"></div>
+
+          <!-- Bottom-Left Floating GPS & Routing Action Bar -->
+          <div class="absolute bottom-4 left-3 z-[450] flex flex-wrap items-center gap-2">
+            <button type="button" id="btnGasLocateMe" onclick="locateUserOnGasMap()" title="Continuously track my live GPS location and heading" class="px-3 py-2 text-xs font-semibold bg-white/95 hover:bg-white text-slate-900 border border-slate-300 rounded-lg shadow-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+              <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2"/></svg>
+              <span id="btnGasLocateMeLabel">Locate Me</span>
+            </button>
+
+            <button type="button" id="btnGasRecenter" onclick="recenterGasGps()" title="Re-center map on my live GPS location" class="hidden px-3 py-2 text-xs font-semibold bg-white/95 hover:bg-white text-blue-700 border border-blue-300 rounded-lg shadow-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+              <span>Re-center</span>
+            </button>
+
+            <button type="button" id="btnGasStopGps" onclick="stopGasLiveTracking()" title="Pause live GPS tracking" class="hidden px-2.5 py-2 text-xs font-semibold bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg shadow-md transition-colors inline-flex items-center gap-1 whitespace-nowrap cursor-pointer">
+              <span>Stop GPS</span>
+            </button>
+
+            <button type="button" id="btnGasPickStart" onclick="togglePickStartOnGasMap()" title="Click anywhere on the map to set a custom starting point for directions" class="px-3 py-2 text-xs font-semibold bg-white/95 hover:bg-white text-slate-800 border border-slate-300 rounded-lg shadow-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+              <span id="btnGasPickStartLabel">Pick Start</span>
+            </button>
+
+            <button type="button" id="btnGasClearRoute" onclick="clearGasMapRoute()" title="Clear active route and start marker" class="hidden px-3 py-2 text-xs font-semibold bg-white/95 hover:bg-red-50 text-red-700 border border-red-200 rounded-lg shadow-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              <span>Clear Route</span>
+            </button>
+          </div>
+
+          <!-- Non-blocking GPS / Routing Toast Banner -->
+          <div id="mapStatusBanner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-[500] w-[92%] max-w-md pointer-events-auto">
+            <div id="mapStatusCard" class="rounded-xl border border-amber-300 bg-amber-50/95 text-amber-950 shadow-lg px-3.5 py-2.5 text-xs flex items-start justify-between gap-2.5">
+              <div class="flex items-start gap-2 min-w-0">
+                <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01"/></svg>
+                <div class="space-y-1.5">
+                  <p id="mapStatusText" class="font-medium leading-snug"></p>
+                  <div id="mapStatusFallbackActions" class="hidden flex flex-wrap items-center gap-2 pt-0.5">
+                    <button type="button" onclick="enablePickStartFromBanner()" class="px-2.5 py-1 text-[11px] font-semibold bg-white border border-amber-400 text-amber-950 rounded-md hover:bg-amber-100 cursor-pointer">Pick Start on Map</button>
+                    <button type="button" onclick="useFallbackOriginOnGasMap()" class="px-2.5 py-1 text-[11px] font-semibold bg-[#374151] text-white rounded-md hover:bg-[#1f2937] cursor-pointer">Route from Brikama Center</button>
+                  </div>
+                </div>
+              </div>
+              <button type="button" id="btnDismissMapStatus" onclick="hideGasMapStatus()" class="p-0.5 rounded hover:bg-black/5 shrink-0 cursor-pointer" aria-label="Dismiss message">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="mapEmptyOverlay" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-[440] w-[92%] max-w-lg">
+            <div class="bg-white/95 border border-amber-300 rounded-xl shadow-lg px-4 py-3 flex items-start gap-3">
+              <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+              <div class="text-xs">
+                <p id="mapEmptyTitle" class="font-bold text-gray-900">No Mappable Google Plus Codes</p>
+                <p id="mapEmptyDesc" class="text-gray-600 mt-0.5">No properties matching the current zone or filter have valid Google Plus Codes. Map remains centered on Greater Banjul / Brikama.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Turn-by-Turn Instructions Side Drawer -->
+        <aside id="mapDirectionsPanel" aria-label="Turn-by-turn directions" class="hidden border-t lg:border-t-0 lg:border-l border-slate-200 bg-white flex flex-col max-h-[380px] lg:max-h-[560px]">
+          <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                <svg class="w-3.5 h-3.5 text-blue-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                <span>Turn-by-Turn Directions</span>
+              </div>
+              <p id="mapDirectionsTarget" class="text-[11px] text-slate-600 mt-0.5 truncate"></p>
+            </div>
+            <button type="button" onclick="clearGasMapRoute()" class="px-2 py-1 text-[11px] font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-md whitespace-nowrap shrink-0 cursor-pointer">
+              Clear Route
+            </button>
+          </div>
+          <div id="mapLiveStepBanner" class="hidden px-4 py-2.5 border-b text-xs"></div>
+          <div class="px-4 py-2.5 border-b border-slate-200 bg-white flex items-center justify-between gap-3 text-xs">
+            <div>
+              <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">Distance &amp; Est. Drive</span>
+              <span id="mapDirectionsSummary" class="font-mono font-bold tabular-nums text-slate-900">--</span>
+            </div>
+            <button type="button" onclick="enablePickStartFromDirections()" class="px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-md whitespace-nowrap shrink-0 cursor-pointer">
+              Change Start
+            </button>
+          </div>
+          <ol id="mapDirectionsSteps" class="flex-1 overflow-y-auto divide-y divide-slate-100"></ol>
+        </aside>
+      </div>
+    </div>
+
+    <!-- BATCH SELECTION ACTION BAR -->
+    <div id="batchSelectionBar" class="hidden bg-slate-800 text-white rounded-xl border border-[#d4af37]/70 shadow-sm px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span id="batchSelectionCountLabel" class="font-bold font-mono text-[#facc15]">0 compounds selected</span>
+        <span id="batchSelectionZonesLabel" class="text-slate-300">across 0 zones</span>
+        <span class="text-slate-400">&middot;</span>
+        <span class="text-slate-300 text-[11px]">Ready for zone-grouped Demand Note batch printing</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="clearGasBatchSelection()" class="px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:text-white bg-slate-700 hover:bg-slate-600 border border-slate-500 rounded-lg cursor-pointer">
+          Clear Selection
+        </button>
+        <button type="button" onclick="openBatchDemandNoteModal()" id="btnOpenBatchPrint" class="btn-bac-gold text-xs py-1.5 px-3 text-gray-900 font-bold flex items-center gap-1.5">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          <span id="btnOpenBatchPrintLabel">Batch Print Demand Notes (0)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- DATA TABLE SECTION -->
+    <div id="ledgerTableContainer" class="ledger-table-container">
+      <table class="ledger-table" id="propertiesTable">
+        <thead id="tableHead"></thead>
+        <tbody id="tableBody">
+          <tr>
+            <td colspan="17" class="text-center py-12 text-gray-400">
+              <div class="flex flex-col items-center justify-center space-y-2">
+                <div class="w-6 h-6 border-2 border-[#374151] border-t-transparent rounded-full animate-spin"></div>
+                <p class="text-sm">Loading Google Sheet ledger records...</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- FULL LEDGER SUMMARY & ROW TRACE STATUS BAR -->
+    <div id="ledgerPaginationBar" class="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-gray-600 gap-2 px-1">
+      <div id="paginationInfo" class="font-medium">Showing 0 compounds &middot; Scroll vertically to view entire ledger</div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="btnClearRowHighlight" onclick="clearLedgerRowHighlight()" class="hidden px-2.5 py-1 text-[11px] font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md cursor-pointer">
+          Clear Row Highlight
+        </button>
+        <span id="ledgerRowTraceHint" class="text-[11px] text-gray-400">Tip: Hover, tap, or click any row to highlight and trace across columns</span>
+      </div>
+    </div>
+    </section>
+
+    <!-- ==================== SECTION 3: SETTINGS (MANAGER ONLY) ==================== -->
+    <section id="sectionSettings" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-200">
+        <div>
+          <h2 class="text-lg font-bold text-gray-900">Manager Control Center: Staff, Activity Log &amp; Regulations</h2>
+          <p class="text-xs text-gray-500 mt-0.5">Assign collectors to collection zones, review recorded payments &amp; property updates, and configure rating tariffs</p>
+        </div>
+        <button type="button" onclick="openStaffEditorModal()" class="btn-bac-primary text-xs">
+          + Add Staff / Collector
+        </button>
+      </div>
+
+      <!-- Settings Sub-Navigation Tabs -->
+      <div class="flex flex-wrap items-center gap-1 bg-gray-200/70 p-1 rounded-lg w-fit">
+        <button type="button" id="settingsTabStaffBtn" onclick="switchSettingsTab('staff')" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#374151] text-white cursor-pointer">Staff &amp; Zone Assignment</button>
+        <button type="button" id="settingsTabActivityBtn" onclick="switchSettingsTab('activity')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-gray-600 hover:text-gray-900 cursor-pointer">Activity Log</button>
+        <button type="button" id="settingsTabRegulationsBtn" onclick="switchSettingsTab('regulations')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-gray-600 hover:text-gray-900 cursor-pointer">Rating Regulations</button>
+      </div>
+
+      <!-- Sub-tab 1: Staff & Zone Assignment Table -->
+      <div id="settingsStaffTab" class="space-y-4">
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-gray-900">Staff Accounts &amp; Collector Zone Assignments</h3>
+            <span class="text-xs text-gray-500">Synced with Google Sheet &ldquo;Staff&rdquo; tab</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Staff ID / PIN</th>
+                  <th>Officer Name</th>
+                  <th>Role</th>
+                  <th>Assigned Zone</th>
+                  <th>Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="staffTableBody"></tbody>
+            </table>
+          </div>
+          <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 text-[11px] text-gray-600 leading-relaxed">
+            <strong class="text-gray-800">Adding Users Directly in the Google Sheet (&ldquo;Staff&rdquo; tab):</strong>
+            Append a row in the <span class="font-mono font-semibold">Staff</span> tab with
+            <span class="font-mono">Staff ID</span> (Col B),
+            <span class="font-mono">PIN</span> (Col C),
+            <span class="font-mono">Full Name</span> (Col D),
+            <span class="font-mono">Role</span> (<span class="font-mono">collector</span> / <span class="font-mono">manager</span>, Col E),
+            <span class="font-mono">Assigned Zone</span> (Col F),
+            <span class="font-mono">Password Hash</span> (type plain password directly in Col G, e.g. <span class="font-mono">pass123</span>),
+            and <span class="font-mono">Active</span> (<span class="font-mono">TRUE</span>, Col H). Leave Col A (<span class="font-mono">ID</span>) blank or enter a unique ID.
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-tab 2: Activity Log (Manager Audit History) -->
+      <div id="settingsActivityTab" class="hidden space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+            <span class="text-xs font-medium text-gray-600">Total Logged Events</span>
+            <span id="actTotalCount" class="font-mono font-bold text-base text-gray-900">0</span>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+            <span class="text-xs font-medium text-gray-600">Payments Recorded</span>
+            <span id="actPaymentsCount" class="font-mono font-bold text-base text-gray-900">0</span>
+          </div>
+          <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+            <span class="text-xs font-medium text-gray-600">Property Updates &amp; Additions</span>
+            <span id="actUpdatesCount" class="font-mono font-bold text-base text-gray-900">0</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-gray-900">Activity Log: Payments &amp; Property Ledger Updates</h3>
+              <p class="text-[11px] text-gray-500">Chronological audit trail recorded across all collection zones (synced with &ldquo;ActivityLogs&rdquo; sheet)</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <input type="text" id="actSearchInput" oninput="renderActivityLog()" placeholder="Search compound, owner, staff..." class="px-3 py-1.5 border border-gray-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-[#374151]" />
+              <select id="actFilterAction" onchange="renderActivityLog()" class="px-2.5 py-1.5 border border-gray-300 rounded-lg bg-white text-xs">
+                <option value="ALL">All Activity</option>
+                <option value="PAYMENT_RECORDED">Payments</option>
+                <option value="PROPERTY_UPDATED">Updates</option>
+                <option value="PROPERTY_CREATED">New Compounds</option>
+                <option value="DOCUMENT_ARCHIVED">Drive PDFs</option>
+              </select>
+              <select id="actFilterZone" onchange="renderActivityLog()" class="px-2.5 py-1.5 border border-gray-300 rounded-lg bg-white text-xs">
+                <option value="ALL">All Zones</option>
+              </select>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Activity</th>
+                  <th>Collection Zone</th>
+                  <th>Compound / Owner</th>
+                  <th>Responsible Staff</th>
+                  <th class="text-right">Amount (GMD)</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="activityLogTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-tab 3: Statutory Tariffs Card -->
+      <div id="settingsRegulationsTab" class="hidden space-y-4">
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-gray-900">Statutory Valuation &amp; Rating Tariffs (Annual GMD)</h3>
+              <p class="text-[11px] text-gray-500 mt-0.5">VR = 0.004 &times; Minimum Valuation &middot; CR = 0.010 &times; Minimum Valuation &middot; E/L Plot = Fixed GMD 400 (no minimum valuation)</p>
+            </div>
+            <button type="button" onclick="saveRegulationsFromGas()" class="btn-bac-primary text-xs">Save Regulation Settings</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">Minimum Ratable Valuation (GMD)</label>
+              <input type="number" id="setMinValuation" oninput="recalcGasValuationRates()" class="w-full p-2 border border-gray-300 rounded font-mono font-bold" />
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">VR Rate Multiplier (e.g. 0.004)</label>
+              <input type="number" step="0.001" id="setVrFactor" oninput="recalcGasValuationRates()" class="w-full p-2 border border-gray-300 rounded font-mono font-bold" />
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">CR Rate Multiplier (e.g. 0.010)</label>
+              <input type="number" step="0.001" id="setCrFactor" oninput="recalcGasValuationRates()" class="w-full p-2 border border-gray-300 rounded font-mono font-bold" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">Residential (VR) Annual Charge (GMD)</label>
+              <input type="number" id="setRateVR" class="w-full p-2 border border-gray-300 rounded font-mono font-bold bg-gray-50" />
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">Commercial (CR) Annual Charge (GMD)</label>
+              <input type="number" id="setRateCR" class="w-full p-2 border border-gray-300 rounded font-mono font-bold bg-gray-50" />
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">Estate / Lease (E/L) Fixed Tariff (GMD)</label>
+              <input type="number" id="setRateEL" class="w-full p-2 border border-gray-300 rounded font-mono font-bold" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs pt-2 border-t border-gray-100">
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">Assessment Year</label>
+              <input type="text" id="setFiscalYear" class="w-full p-2 border border-gray-300 rounded font-mono font-bold" />
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">Official Invoice Due Date</label>
+              <input type="text" id="setDueDate" placeholder="e.g. 30th June 2026" class="w-full p-2 border border-gray-300 rounded font-semibold" />
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-700 mb-1">Council P.O. Box</label>
+              <input type="text" id="setPoBox" placeholder="P.O. BOX 5368" class="w-full p-2 border border-gray-300 rounded font-mono font-semibold" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+  </div>
+
+  <!-- MODAL 1: PAYMENT COLLECTION MODAL -->
+  <div id="paymentModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-full bg-gray-200 text-[#374151] flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-gray-900 text-sm">Record Rate Payment</h3>
+            <p class="text-xs text-gray-500" id="payModalSubtitle">Compound ID: -</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('paymentModal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">&times;</button>
+      </div>
+
+      <form id="paymentForm" action="javascript:void(0);" onsubmit="return submitPayment(event);" class="modal-body space-y-4">
+        <input type="hidden" id="payCompoundId" />
+        <input type="hidden" id="payRowNumber" />
+
+        <div class="bg-gray-50 p-3.5 rounded-lg border border-gray-200 text-xs space-y-1.5">
+          <div class="flex justify-between">
+            <span class="text-gray-500">Taxpayer Name:</span>
+            <span class="font-bold text-gray-800" id="payOwnerName">-</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-gray-500">Total Billed:</span>
+            <span class="font-mono text-gray-800" id="payTotalBilled">GMD 0</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-gray-500">Already Paid:</span>
+            <span class="font-mono text-gray-800 font-semibold" id="payAlreadyPaid">GMD 0</span>
+          </div>
+          <div class="flex justify-between border-t border-gray-200 pt-1.5 font-bold">
+            <span class="text-gray-700">Remaining Balance:</span>
+            <span class="font-mono text-amber-900" id="payBalanceDue">GMD 0</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Amount Paid Now (GMD) *</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 text-xs font-bold">GMD</span>
+            <input 
+              type="number" 
+              id="payAmountInput" 
+              required 
+              min="1" 
+              step="any"
+              class="w-full pl-12 pr-4 py-2 border border-gray-300 rounded-lg text-sm font-mono font-bold focus:ring-2 focus:ring-[#374151] outline-none" 
+            />
+          </div>
+          <div class="flex gap-2 mt-1.5">
+            <button type="button" onclick="setQuickPayFull()" class="text-[11px] bg-gray-100 text-gray-800 px-2.5 py-1 rounded border border-gray-300 hover:bg-gray-200 font-medium">Pay Full Balance</button>
+            <button type="button" onclick="setQuickPay(2000)" class="text-[11px] bg-gray-100 text-gray-700 px-2.5 py-1 rounded border border-gray-200 hover:bg-gray-200">GMD 2,000</button>
+            <button type="button" onclick="setQuickPay(5000)" class="text-[11px] bg-gray-100 text-gray-700 px-2.5 py-1 rounded border border-gray-200 hover:bg-gray-200">GMD 5,000</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Payment Method</label>
+            <select id="payMethod" class="w-full p-2 border border-gray-300 rounded-lg text-xs">
+              <option value="Cash" selected>Cash (Collector Desk)</option>
+              <option value="Trust Bank Gambia">Trust Bank Deposit</option>
+              <option value="EcoBank Gambia">EcoBank Gambia</option>
+              <option value="QMoney">QMoney Mobile</option>
+              <option value="Africell Money">Africell Money</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Revenue Collector</label>
+            <input type="text" id="payCollectorName" value="BAC Revenue Officer" class="w-full p-2 border border-gray-300 rounded-lg text-xs" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Receipt Notes / Bank Reference (Optional)</label>
+          <input type="text" id="payNotes" placeholder="e.g. Deposit Slip #88219" class="w-full p-2 border border-gray-300 rounded-lg text-xs" />
+        </div>
+
+        <div class="bg-amber-50 p-2.5 rounded border border-amber-200 text-[11px] text-amber-800 flex items-start gap-1.5">
+          <svg class="w-4 h-4 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Submitting will update the Google Sheet row, generate a sequential 9-digit official GTR number, and mark payment status.</span>
+        </div>
+
+        <div class="modal-footer -mx-5 -mb-5 mt-4">
+          <button type="button" onclick="closeModal('paymentModal')" class="btn-bac-outline">Cancel</button>
+          <button type="submit" id="btnSubmitPayment" class="btn-bac-primary text-xs">
+            <span>Confirm &amp; Generate GTR</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: OFFICIAL DEMAND NOTE (INVOICE) MODAL -->
+  <div id="demandNoteModal" class="modal-backdrop hidden">
+    <div class="modal-box max-w-2xl">
+      <div class="modal-header no-print">
+        <h3 class="font-bold text-gray-900 text-sm">Official Rates Demand Note (Invoice)</h3>
+        <div class="flex items-center gap-2">
+          <div id="demandNoteShareWrap" class="relative inline-block text-left">
+            <button type="button" id="btnShareDemandNote" onclick="toggleDocShareMenu('demand_note', event)" class="btn-bac-primary text-xs py-1.5 px-3 flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+              <span>Share</span>
+              <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div id="demandNoteShareMenu" class="hidden absolute right-0 mt-1.5 w-56 bg-white rounded-lg shadow-xl border border-gray-200 py-1.5 z-50 text-gray-800">
+              <button type="button" onclick="printActiveDocument('demand_note')" class="w-full text-left px-3.5 py-2 text-xs font-medium hover:bg-gray-100 flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <span>Print Invoice</span>
+              </button>
+              <button type="button" onclick="downloadActiveDocumentPdf('demand_note')" class="w-full text-left px-3.5 py-2 text-xs font-medium hover:bg-gray-100 flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span>Download PDF to Device</span>
+              </button>
+              <button type="button" onclick="archiveActiveDocument('demand_note')" class="w-full text-left px-3.5 py-2 text-xs font-medium hover:bg-gray-100 flex items-center gap-2.5 border-t border-gray-100 mt-1 pt-2">
+                <svg class="w-4 h-4 text-emerald-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
+                <span>Save PDF to Drive</span>
+              </button>
+            </div>
+          </div>
+          <button type="button" onclick="closeModal('demandNoteModal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">&times;</button>
+        </div>
+      </div>
+
+      <div id="demandNoteArchiveBanner" class="hidden no-print mx-6 mt-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2"></div>
+
+      <div class="p-6 printable-area bg-white text-gray-900" id="demandNoteContent"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 2B: BATCH PRINT DEMAND NOTES (ZONE-GROUPED) MODAL -->
+  <div id="batchDemandNoteModal" class="modal-backdrop hidden">
+    <div class="modal-box max-w-4xl">
+      <div class="modal-header no-print flex-wrap gap-2">
+        <div>
+          <h3 class="font-bold text-gray-900 text-sm">Batch Print Demand Notes (Grouped by Zone)</h3>
+          <p id="batchDemandNoteMeta" class="text-[11px] text-gray-600 mt-0.5 font-mono"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="inline-flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer select-none">
+            <input type="checkbox" id="chkBatchZoneBanner" checked onchange="renderBatchDemandNoteSheets()" class="w-3.5 h-3.5 rounded border-gray-300 cursor-pointer" />
+            <span>Print zone group banner</span>
+          </label>
+          <button type="button" onclick="printBatchDemandNotes()" class="btn-bac-primary text-xs py-1.5 px-3 flex items-center gap-1.5">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <span id="btnPrintAllBatchLabel">Print All (0)</span>
+          </button>
+          <button type="button" onclick="closeModal('batchDemandNoteModal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">&times;</button>
+        </div>
+      </div>
+
+      <div id="batchZoneSummaryStrip" class="no-print px-6 py-2.5 bg-slate-50 border-b border-gray-200 flex flex-wrap items-center gap-2 text-xs"></div>
+
+      <div id="batchDemandNoteContent" class="p-6 bg-slate-100 space-y-6 printable-area batch-print-scroll-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: OFFICIAL BAC GENERAL TAX RECEIPT (GTR) MODAL -->
+  <div id="receiptModal" class="modal-backdrop hidden">
+    <div class="modal-box max-w-2xl">
+      <div class="modal-header no-print">
+        <h3 class="font-bold text-gray-900 text-sm">Official General Tax Receipt (GTR)</h3>
+        <div class="flex items-center gap-2">
+          <div id="receiptShareWrap" class="relative inline-block text-left">
+            <button type="button" id="btnShareReceipt" onclick="toggleDocShareMenu('receipt', event)" class="btn-bac-gold text-xs py-1.5 px-3 text-gray-900 font-bold flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+              <span>Share</span>
+              <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div id="receiptShareMenu" class="hidden absolute right-0 mt-1.5 w-56 bg-white rounded-lg shadow-xl border border-gray-200 py-1.5 z-50 text-gray-800">
+              <button type="button" onclick="printActiveDocument('receipt')" class="w-full text-left px-3.5 py-2 text-xs font-medium hover:bg-gray-100 flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <span>Print Receipt</span>
+              </button>
+              <button type="button" onclick="downloadActiveDocumentPdf('receipt')" class="w-full text-left px-3.5 py-2 text-xs font-medium hover:bg-gray-100 flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span>Download PDF to Device</span>
+              </button>
+              <button type="button" onclick="archiveActiveDocument('receipt')" class="w-full text-left px-3.5 py-2 text-xs font-medium hover:bg-gray-100 flex items-center gap-2.5 border-t border-gray-100 mt-1 pt-2">
+                <svg class="w-4 h-4 text-emerald-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
+                <span>Save PDF to Drive</span>
+              </button>
+            </div>
+          </div>
+          <button type="button" onclick="closeModal('receiptModal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">&times;</button>
+        </div>
+      </div>
+
+      <div id="receiptArchiveBanner" class="hidden no-print mx-6 mt-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2"></div>
+
+      <div class="p-6 printable-area bg-white text-gray-900" id="receiptContent"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: NEW COMPOUND REGISTRATION -->
+  <div id="newPropertyModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="font-bold text-gray-900 text-sm">Register New Compound Property</h3>
+        <button type="button" onclick="closeModal('newPropertyModal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">&times;</button>
+      </div>
+
+      <form id="newPropertyForm" action="javascript:void(0);" onsubmit="return submitNewProperty(event);" class="modal-body space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Collection Zone</label>
+            <input type="text" id="newPropZone" readonly class="w-full p-2 bg-gray-100 border border-gray-300 rounded text-xs font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Compound ID (Auto-Assigned)</label>
+            <input type="text" id="newCompoundId" readonly class="w-full p-2 bg-gray-100 border border-gray-300 rounded text-xs font-mono font-bold text-gray-700 cursor-not-allowed" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Property Owner Name (Particulars) *</label>
+          <input type="text" id="newParticulars" required placeholder="e.g. Modou Lamin Ceesay" class="w-full p-2 border border-gray-300 rounded text-xs" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Care Of / Tenant (Optional)</label>
+            <input type="text" id="newCareOf" placeholder="e.g. Fatou Sowe" class="w-full p-2 border border-gray-300 rounded text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-700 mb-1">Telephone Number</label>
+            <input type="text" id="newTel" placeholder="e.g. 7891234 / 3123456" class="w-full p-2 border border-gray-300 rounded text-xs" />
+          </div>
+        </div>
+
+        <div class="bg-gray-50 p-2.5 rounded border border-gray-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-gray-700">Compound Category (Select 1&ndash;5 units in one category; others set to &lsquo;-&rsquo;)</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-600 mb-1">VR (Residential)</label>
+              <select id="newVR" onchange="handleCategoryDropdownChange('new', 'vr')" class="w-full p-1.5 border border-gray-300 rounded text-xs bg-white disabled:bg-gray-100 disabled:text-gray-400">
+                <option value="0" selected>-</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-600 mb-1">CR (Commercial)</label>
+              <select id="newCR" onchange="handleCategoryDropdownChange('new', 'cr')" class="w-full p-1.5 border border-gray-300 rounded text-xs bg-white disabled:bg-gray-100 disabled:text-gray-400">
+                <option value="0" selected>-</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-600 mb-1">E/L Plot</label>
+              <select id="newEL" onchange="handleCategoryDropdownChange('new', 'el')" class="w-full p-1.5 border border-gray-300 rounded text-xs bg-white disabled:bg-gray-100 disabled:text-gray-400">
+                <option value="0" selected>-</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Google Plus Code</label>
+          <input type="text" id="newPlusCode" placeholder="e.g. 973W+JH3" class="w-full p-2 border border-gray-300 rounded text-xs font-mono" />
+        </div>
+
+        <div class="modal-footer -mx-5 -mb-5 mt-4">
+          <button type="button" onclick="closeModal('newPropertyModal')" class="btn-bac-outline">Cancel</button>
+          <button type="submit" id="btnSaveNewProperty" class="btn-bac-primary text-xs">Save to Sheet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 5: SETTINGS & RATE STRUCTURE MODAL -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="font-bold text-gray-900 text-sm">Council Rate Structure &amp; Settings</h3>
+        <button type="button" onclick="closeModal('settingsModal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">&times;</button>
+      </div>
+
+      <div class="modal-body space-y-4 text-xs">
+        <p class="text-gray-500">Official Property Assessment Rate Structure for West Coast Region (Brikama Area Council):</p>
+        
+        <div class="space-y-3">
+          <div class="flex justify-between items-center p-3 bg-gray-50 border rounded-lg">
+            <div>
+              <span class="font-bold text-gray-800 block">Value Property Residential (VR)</span>
+              <span class="text-gray-500 text-[11px]">0.004 of GMD 500,000 minimum valuation</span>
+            </div>
+            <span class="font-mono font-bold text-gray-900 text-sm">GMD 2,000</span>
+          </div>
+
+          <div class="flex justify-between items-center p-3 bg-gray-50 border rounded-lg">
+            <div>
+              <span class="font-bold text-gray-800 block">Value Property Commercial (CR)</span>
+              <span class="text-gray-500 text-[11px]">0.010 of GMD 500,000 minimum valuation</span>
+            </div>
+            <span class="font-mono font-bold text-gray-900 text-sm">GMD 5,000</span>
+          </div>
+
+          <div class="flex justify-between items-center p-3 bg-gray-50 border rounded-lg">
+            <div>
+              <span class="font-bold text-gray-800 block">Estate / Leasehold Plot (E/L)</span>
+              <span class="text-gray-500 text-[11px]">Fixed tariff (no minimum valuation or percentage)</span>
+            </div>
+            <span class="font-mono font-bold text-gray-900 text-sm">GMD 400</span>
+          </div>
+        </div>
+
+        <div class="border-t pt-3 space-y-2">
+          <div class="flex justify-between text-gray-600">
+            <span>Fiscal Assessment Year:</span>
+            <span class="font-bold text-gray-800">2026</span>
+          </div>
+          <div class="flex justify-between text-gray-600">
+            <span>Assessment Due Date:</span>
+            <span class="font-bold text-gray-800">30th June 2026</span>
+          </div>
+          <div class="flex justify-between text-gray-600">
+            <span>GTR Receipt Prefix:</span>
+            <span class="font-bold text-gray-800 font-mono">00005xxxx</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" onclick="closeModal('settingsModal')" class="btn-bac-primary text-xs">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: PROPERTY DETAIL MODAL (FOR COMPACT VIEW) -->
+  <div id="detailModal" class="modal-backdrop hidden">
+    <div class="modal-box max-w-2xl">
+      <div class="modal-header">
+        <div>
+          <h3 class="font-bold text-gray-900 text-sm" id="detailModalTitle">Compound Record Details</h3>
+          <p class="text-xs text-gray-500" id="detailModalSubtitle">-</p>
+        </div>
+        <button type="button" onclick="closeModal('detailModal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">&times;</button>
+      </div>
+      <div class="modal-body text-xs space-y-4" id="detailModalBody"></div>
+      <div class="modal-footer" id="detailModalFooter"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 7: UPDATE PROPERTY MODAL -->
+  <div id="editPropertyModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="font-bold text-gray-900 text-sm">Update Property Record</h3>
+        <button type="button" onclick="closeModal('editPropertyModal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">&times;</button>
+      </div>
+      <form action="javascript:void(0);" onsubmit="return submitUpdateProperty(event);" class="modal-body space-y-3 text-xs">
+        <input type="hidden" id="editRowNumber" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Compound ID (Locked)</label>
+            <input type="text" id="editCompoundId" readonly class="w-full p-2 bg-gray-100 border border-gray-300 rounded font-mono font-bold text-gray-700 cursor-not-allowed" />
+          </div>
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Tel NO</label>
+            <input type="text" id="editTel" class="w-full p-2 border border-gray-300 rounded font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-medium text-gray-700 mb-1">Particulars (Owner Name) *</label>
+          <input type="text" id="editParticulars" required class="w-full p-2 border border-gray-300 rounded" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Care Of</label>
+            <input type="text" id="editCareOf" class="w-full p-2 border border-gray-300 rounded" />
+          </div>
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Google Plus Code</label>
+            <input type="text" id="editPlusCode" class="w-full p-2 border border-gray-300 rounded font-mono" />
+          </div>
+        </div>
+        <div class="bg-gray-50 p-2.5 rounded border border-gray-200 space-y-2">
+          <span class="text-[11px] font-semibold text-gray-700 block">Compound Category (Select 1&ndash;5 units in one category; others set to &lsquo;-&rsquo;)</span>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-medium text-gray-700 mb-1">VR (Residential)</label>
+              <select id="editVR" onchange="handleCategoryDropdownChange('edit', 'vr')" class="w-full p-2 border border-gray-300 rounded bg-white font-mono disabled:bg-gray-100 disabled:text-gray-400">
+                <option value="0">-</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-gray-700 mb-1">CR (Commercial)</label>
+              <select id="editCR" onchange="handleCategoryDropdownChange('edit', 'cr')" class="w-full p-2 border border-gray-300 rounded bg-white font-mono disabled:bg-gray-100 disabled:text-gray-400">
+                <option value="0">-</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-gray-700 mb-1">E/L Plot</label>
+              <select id="editEL" onchange="handleCategoryDropdownChange('edit', 'el')" class="w-full p-2 border border-gray-300 rounded bg-white font-mono disabled:bg-gray-100 disabled:text-gray-400">
+                <option value="0">-</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="block font-medium text-gray-700 mb-1">Arrears Duration (e.g. 2020-2026)</label>
+          <input type="text" id="editArrearsDuration" placeholder="e.g. 2020-2026" class="w-full p-2 border border-gray-300 rounded font-mono" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Arrears Amount (GMD)</label>
+            <input type="number" min="0" step="any" id="editArrearsAmount" oninput="recalculateEditTotal()" class="w-full p-2 border border-gray-300 rounded font-mono" />
+          </div>
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">2026 Amount (GMD)</label>
+            <input type="number" min="0" step="any" id="editAmount2026" oninput="recalculateEditTotal()" class="w-full p-2 border border-gray-300 rounded font-mono" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Total Amount (GMD)</label>
+            <input type="number" id="editTotalAmount" readonly class="w-full p-2 bg-gray-100 border border-gray-300 rounded font-mono font-bold text-gray-800 cursor-not-allowed" />
+          </div>
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Amount Paid (GMD)</label>
+            <input type="number" min="0" step="any" id="editAmountPaid" class="w-full p-2 border border-gray-300 rounded font-mono" />
+          </div>
+        </div>
+        <div class="modal-footer -mx-5 -mb-5 mt-4">
+          <button type="button" onclick="closeModal('editPropertyModal')" class="btn-bac-outline">Cancel</button>
+          <button type="submit" id="btnUpdateProperty" class="btn-bac-primary text-xs">Save Changes to Sheet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 8: STAFF / ZONE ASSIGNMENT EDITOR (MANAGER ONLY) -->
+  <div id="staffEditorModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="font-bold text-gray-900 text-sm" id="staffEditorTitle">Create Staff Account</h3>
+        <button type="button" onclick="closeModal('staffEditorModal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">&times;</button>
+      </div>
+      <form action="javascript:void(0);" onsubmit="return submitStaffMember(event);" class="modal-body space-y-3 text-xs">
+        <input type="hidden" id="staffEditIndex" value="-1" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Staff ID *</label>
+            <input type="text" id="staffEditId" required placeholder="e.g. COL-2003" class="w-full p-2 border border-gray-300 rounded font-mono" />
+          </div>
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Login PIN *</label>
+            <input type="text" id="staffEditPin" required placeholder="e.g. 2003" class="w-full p-2 border border-gray-300 rounded font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-medium text-gray-700 mb-1">Full Name *</label>
+          <input type="text" id="staffEditName" required placeholder="Officer Full Name" class="w-full p-2 border border-gray-300 rounded" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Role</label>
+            <select id="staffEditRole" onchange="toggleStaffZoneSelect()" class="w-full p-2 border border-gray-300 rounded bg-white">
+              <option value="collector">Collector (Single Zone)</option>
+              <option value="manager">Manager (Administrator - All Zones)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium text-gray-700 mb-1">Assigned Zone</label>
+            <select id="staffEditZone" class="w-full p-2 border border-gray-300 rounded bg-white"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-medium text-gray-700 mb-1">Password (leave blank when editing to keep current)</label>
+          <input type="text" id="staffEditPassword" placeholder="Set or reset password" class="w-full p-2 border border-gray-300 rounded" />
+        </div>
+        <div class="modal-footer -mx-5 -mb-5 mt-4 flex items-center justify-between">
+          <div>
+            <button type="button" id="btnDeleteStaffInModal" onclick="promptDeleteStaffFromModal()" class="hidden px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-600 hover:text-white border border-red-200 rounded cursor-pointer">Delete User</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeModal('staffEditorModal')" class="btn-bac-outline">Cancel</button>
+            <button type="submit" class="btn-bac-primary text-xs">Save Officer Account</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 9: PERMANENT DELETE STAFF USER CONFIRMATION -->
+  <div id="confirmDeleteStaffModal" class="modal-backdrop hidden">
+    <div class="modal-box max-w-md">
+      <div class="modal-header bg-red-700 text-white border-b border-red-800">
+        <h3 class="font-bold text-sm">Permanently Delete User Account</h3>
+        <button type="button" onclick="closeModal('confirmDeleteStaffModal')" class="text-red-100 hover:text-white text-lg font-bold">&times;</button>
+      </div>
+      <div class="modal-body space-y-3 text-xs text-gray-700">
+        <input type="hidden" id="deleteStaffIndex" value="-1" />
+        <p id="deleteStaffPromptText">Are you sure you want to permanently delete this user account?</p>
+        <div class="p-3 rounded bg-red-50 border border-red-200 text-red-800">
+          This permanently removes the user from the portal and deletes their row from the <strong>Staff</strong> Google Sheet tab.
+        </div>
+        <div class="modal-footer -mx-5 -mb-5 mt-4">
+          <button type="button" onclick="closeModal('confirmDeleteStaffModal')" class="btn-bac-outline">Cancel</button>
+          <button type="button" id="btnConfirmDeleteStaff" onclick="confirmDeleteStaff()" class="px-4 py-2 font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg text-xs cursor-pointer">Permanently Delete User</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING GEMINI ASSISTANT WIDGET (ROLE-SCOPED & PRINT-HIDDEN) -->
+  <div id="gasAssistantRoot" class="hidden no-print">
+    <button type="button" id="gasAssistantLauncher" onclick="toggleGasAssistant()" title="Open BAC Ledger Assistant" class="fixed bottom-5 right-5 z-[9990] flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#374151] hover:bg-[#1f2937] text-white border-2 border-[#d4af37] shadow-xl transition-colors cursor-pointer">
+      <svg class="w-4 h-4 text-[#d4af37]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+      <span class="text-xs font-bold tracking-wide">BAC Assistant</span>
+    </button>
+
+    <div id="gasAssistantDrawer" class="hidden fixed bottom-5 right-5 z-[9995] w-[calc(100vw-2rem)] sm:w-[420px] h-[550px] max-h-[84vh] bg-white rounded-xl border border-gray-300 shadow-2xl flex flex-col overflow-hidden">
+      <div class="bg-[#374151] text-white px-4 py-3 border-b-2 border-[#d4af37] flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-xs font-bold tracking-wide text-white uppercase">BAC Interactive Assistant</h3>
+          <p id="gasAssistantScopeLabel" class="text-[10px] font-mono text-[#d4af37]">Role Scope</p>
+        </div>
+        <div class="flex items-center gap-1">
+          <button type="button" onclick="resetGasAssistantChat()" title="Clear conversation" class="p-1.5 rounded-md text-gray-300 hover:text-white hover:bg-gray-700 cursor-pointer text-xs font-semibold">Reset</button>
+          <button type="button" onclick="toggleGasAssistant(false)" title="Close assistant" class="p-1.5 rounded-md text-gray-300 hover:text-white hover:bg-gray-700 cursor-pointer text-base font-bold leading-none">&times;</button>
+        </div>
+      </div>
+
+      <div class="px-3 py-2 bg-gray-100 border-b border-gray-200 flex items-center gap-1.5 overflow-x-auto shrink-0">
+        <button type="button" onclick="runGasQuickToolbarAction('pending')" class="px-2.5 py-1 rounded bg-white border border-gray-300 hover:border-[#374151] text-[10px] font-semibold text-gray-800 whitespace-nowrap cursor-pointer">&#8599; Pending Bills</button>
+        <button type="button" onclick="runGasQuickToolbarAction('register')" class="px-2.5 py-1 rounded bg-white border border-gray-300 hover:border-[#374151] text-[10px] font-semibold text-gray-800 whitespace-nowrap cursor-pointer">+ Register Compound</button>
+        <button type="button" onclick="runGasQuickToolbarAction('analytics')" class="px-2.5 py-1 rounded bg-white border border-gray-300 hover:border-[#374151] text-[10px] font-semibold text-gray-800 whitespace-nowrap cursor-pointer">&#8599; Analytics</button>
+      </div>
+
+      <div id="gasAssistantMessages" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-gray-50/70 text-xs"></div>
+
+      <form action="javascript:void(0);" onsubmit="return handleGasAssistantSubmit(event);" class="p-3 bg-white border-t border-gray-200 flex items-center gap-2 shrink-0">
+        <input type="text" id="gasAssistantInput" placeholder="Ask, calculate rates, draft notice, or run action..." class="flex-1 px-3 py-2 text-xs border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#374151] outline-none" />
+        <button type="submit" id="gasAssistantSendBtn" class="px-3 py-2 rounded-lg bg-[#374151] hover:bg-[#1f2937] text-white text-xs font-semibold cursor-pointer">Send</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    window.__bacScriptErrors = [];
+    window.addEventListener('error', function(ev) {
+      if (ev && ev.message) {
+        window.__bacScriptErrors.push({
+          message: String(ev.message),
+          lineno: ev.lineno || 0,
+          colno: ev.colno || 0
+        });
+      }
+    });
+  </script>
+  <?!= include('JavaScript'); ?>
+  <script>
+    (function() {
+      var form = document.getElementById('staffLoginForm');
+      if (form && typeof handleStaffLogin !== 'function') {
+        var errBox = document.getElementById('loginErrorBox');
+        var errs = window.__bacScriptErrors || [];
+        var prev = document.currentScript ? document.currentScript.previousElementSibling : null;
+        var prevText = (prev && prev.tagName === 'SCRIPT') ? (prev.textContent || '') : '';
+        var prevLines = prevText ? prevText.split('\n') : [];
+        var detail = '';
+        if (errs.length > 0) {
+          var e0 = errs[0];
+          detail = e0.message + ' (line ' + e0.lineno + (e0.colno ? ', col ' + e0.colno : '') + ')';
+          detail += ' | JavaScript.html lines: ' + prevLines.length + ', chars: ' + prevText.length;
+          if (e0.lineno > 0 && prevLines.length >= e0.lineno) {
+            var around = prevLines.slice(Math.max(0, e0.lineno - 2), e0.lineno + 1).map(function(l, idx) {
+              var ln = Math.max(1, e0.lineno - 1) + idx;
+              return 'L' + ln + ': ' + l.slice(0, 110);
+            }).join(' | ');
+            detail += ' | ' + around;
+          }
+        } else if (!prevText || prevText.indexOf('handleStaffLogin') === -1) {
+          detail = 'JavaScript.html in Apps Script appears empty, truncated, or still contains default HTML boilerplate (script length: ' + prevText.length + ' chars). Copy or download the full JavaScript.html file, paste it completely into JavaScript.html, save, and deploy a New version.';
+        } else {
+          detail = 'JavaScript.html (' + prevText.length + ' chars, ' + prevLines.length + ' lines) did not finish initializing. Open Browser DevTools (F12) -> Console for details.';
+        }
+        if (errBox) {
+          errBox.textContent = 'Client scripts did not load completely: ' + detail;
+          errBox.classList.remove('hidden');
+          errBox.style.display = 'block';
+        }
+        form.onsubmit = function(ev) {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          return false;
+        };
+      }
+    })();
+  </script>
+</body>
+</html>

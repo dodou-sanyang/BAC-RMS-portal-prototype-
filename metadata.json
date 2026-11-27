@@ -1,0 +1,6 @@
+{
+  "name": "Brikama Area Council - Property Rates Management System",
+  "description": "Local Government Revenue Collection Portal & Google Apps Script Suite for Property Rates, Demand Notes & Official GTR Receipts",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
