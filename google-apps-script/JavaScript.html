@@ -365,17 +365,26 @@ function switchSection(section) {
 
   document.getElementById('sectionAnalytics').classList.toggle('hidden', section !== 'analytics');
   document.getElementById('sectionLedger').classList.toggle('hidden', section !== 'ledger');
+  const mapSectionEl = document.getElementById('sectionMap');
+  if (mapSectionEl) mapSectionEl.classList.toggle('hidden', section !== 'map');
   document.getElementById('sectionSettings').classList.toggle('hidden', section !== 'settings');
 
   document.getElementById('navAnalytics').className = 'zone-tab-btn' + (section === 'analytics' ? ' active' : '');
   document.getElementById('navLedger').className = 'zone-tab-btn' + (section === 'ledger' ? ' active' : '');
+  const navMapEl = document.getElementById('navMap');
+  if (navMapEl) navMapEl.className = 'zone-tab-btn' + (section === 'map' ? ' active' : '');
   document.getElementById('navSettings').className = 'zone-tab-btn' + (isMgr ? '' : ' hidden') + (section === 'settings' ? ' active' : '');
 
   if (section === 'settings' && isMgr) {
     renderSettingsSection();
   } else if (section === 'analytics') {
     renderAnalyticsSection();
-  } else if (section === 'ledger' && appState.ledgerViewMode === 'map') {
+  } else if (section === 'map') {
+    const mapSearchEl = document.getElementById('mapSearchInput');
+    if (mapSearchEl && mapSearchEl.value !== (appState.searchQuery || '')) {
+      mapSearchEl.value = appState.searchQuery || '';
+    }
+    renderZoneControls();
     setTimeout(function() {
       if (propertiesMapInstance) propertiesMapInstance.invalidateSize();
       renderPropertiesMap();
@@ -448,7 +457,7 @@ function loadAnalyticsData() {
           populateActivityZoneFilter();
           renderAnalyticsSection();
           if (appState.activeSection === 'settings') renderSettingsSection();
-          if (appState.ledgerViewMode === 'map') renderPropertiesMap();
+          if (appState.activeSection === 'map') renderPropertiesMap();
         } else if (res && res.error) {
           showErrorBanner('Analytics sync warning: ' + res.error);
         }
@@ -464,7 +473,7 @@ function loadAnalyticsData() {
           appState.allZonesCache = {};
           appState.allZonesCache[appState.currentZone] = res.records || [];
           renderAnalyticsSection();
-          if (appState.ledgerViewMode === 'map') renderPropertiesMap();
+          if (appState.activeSection === 'map') renderPropertiesMap();
         } else if (res && res.error) {
           showErrorBanner('Zone analytics sync warning: ' + res.error);
         }
@@ -617,17 +626,31 @@ function renderZoneControls() {
 
   const quickBar = document.getElementById('zoneQuickButtons');
   const lockBadge = document.getElementById('collectorZoneLockBadge');
+  const mapTitleEl = document.getElementById('mapSectionTitle');
+  const mapQuickBar = document.getElementById('mapZoneButtons');
+  const mapLockBadge = document.getElementById('mapCollectorZoneBadge');
+
+  if (mapTitleEl) {
+    mapTitleEl.textContent = active + ' Zone Property Rates Map';
+  }
 
   if (!isMgr) {
     if (quickBar) quickBar.innerHTML = '';
+    if (mapQuickBar) mapQuickBar.innerHTML = '';
     if (lockBadge) {
       lockBadge.classList.remove('hidden');
       lockBadge.textContent = 'Assigned Zone: ' + active + ' Zone (Collector Access)';
+    }
+    if (mapLockBadge) {
+      mapLockBadge.classList.remove('hidden');
+      mapLockBadge.textContent = 'Assigned Zone: ' + active + ' Zone (Collector Access)';
     }
     return;
   }
 
   if (lockBadge) lockBadge.classList.add('hidden');
+  if (mapLockBadge) mapLockBadge.classList.add('hidden');
+
   if (quickBar) {
     quickBar.innerHTML = '';
     zones.forEach(function(z) {
@@ -642,11 +665,28 @@ function renderZoneControls() {
       quickBar.appendChild(btn);
     });
   }
+
+  if (mapQuickBar) {
+    mapQuickBar.innerHTML = '';
+    zones.forEach(function(z) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isAct = (z === active);
+      btn.className = isAct
+        ? 'zone-pill-btn px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-700 bg-[#374151] text-white cursor-pointer shadow-sm'
+        : 'zone-pill-btn px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 cursor-pointer';
+      btn.textContent = z + ' Zone';
+      btn.onclick = function() { switchZone(z); };
+      mapQuickBar.appendChild(btn);
+    });
+  }
 }
 
 function updateHeaderBanner() {
   const titleEl = document.getElementById('activeZoneTitle');
   if (titleEl) titleEl.textContent = appState.currentZone + ' Zone Property Rates Ledger';
+  const mapTitleEl = document.getElementById('mapSectionTitle');
+  if (mapTitleEl) mapTitleEl.textContent = appState.currentZone + ' Zone Property Rates Map';
   const sheetEl = document.getElementById('activeSheetLabel');
   if (sheetEl) {
     sheetEl.textContent = appState.spreadsheetConnected
@@ -665,6 +705,8 @@ function switchZone(zoneName) {
   appState.searchQuery = '';
   const searchEl = document.getElementById('searchInput');
   if (searchEl) searchEl.value = '';
+  const mapSearchEl = document.getElementById('mapSearchInput');
+  if (mapSearchEl) mapSearchEl.value = '';
   renderZoneControls();
   updateHeaderBanner();
   loadProperties();
@@ -680,6 +722,7 @@ const GAS_ESRI_ATTRIBUTION = 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, U
 let propertiesMapInstance = null;
 let propertiesStreetLayer = null;
 let propertiesSatelliteLayer = null;
+let gasMapBaseLayer = 'street';
 let propertiesRouteLayer = null;
 let propertiesGpsLayer = null;
 let propertiesUserCircle = null;
@@ -1099,14 +1142,90 @@ function startGasLiveGpsTracking_(centerOnFirstFix) {
   }
 }
 
+function setGasMapBaseLayer(mode) {
+  const next = mode === 'satellite' ? 'satellite' : 'street';
+  gasMapBaseLayer = next;
+
+  if (propertiesMapInstance && propertiesStreetLayer && propertiesSatelliteLayer) {
+    if (next === 'satellite') {
+      if (propertiesMapInstance.hasLayer(propertiesStreetLayer)) {
+        propertiesMapInstance.removeLayer(propertiesStreetLayer);
+      }
+      if (!propertiesMapInstance.hasLayer(propertiesSatelliteLayer)) {
+        propertiesSatelliteLayer.addTo(propertiesMapInstance);
+      }
+      if (typeof propertiesSatelliteLayer.bringToBack === 'function') {
+        propertiesSatelliteLayer.bringToBack();
+      }
+    } else {
+      if (propertiesMapInstance.hasLayer(propertiesSatelliteLayer)) {
+        propertiesMapInstance.removeLayer(propertiesSatelliteLayer);
+      }
+      if (!propertiesMapInstance.hasLayer(propertiesStreetLayer)) {
+        propertiesStreetLayer.addTo(propertiesMapInstance);
+      }
+      if (typeof propertiesStreetLayer.bringToBack === 'function') {
+        propertiesStreetLayer.bringToBack();
+      }
+    }
+  }
+
+  const streetBtn = document.getElementById('btnGasLayerStreet');
+  const streetIcon = document.getElementById('iconGasLayerStreet');
+  const satBtn = document.getElementById('btnGasLayerSatellite');
+  const satIcon = document.getElementById('iconGasLayerSatellite');
+  const switchBtn = document.getElementById('btnGasLayerSwitch');
+  const thumb = document.getElementById('gasLayerSwitchThumb');
+
+  if (streetBtn) {
+    streetBtn.className = next === 'street'
+      ? 'inline-flex items-center gap-1 text-xs font-bold text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+      : 'inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer';
+  }
+  if (streetIcon) {
+    streetIcon.setAttribute('class', 'w-3.5 h-3.5 shrink-0 ' + (next === 'street' ? 'text-[#374151]' : 'text-slate-400'));
+  }
+  if (satBtn) {
+    satBtn.className = next === 'satellite'
+      ? 'inline-flex items-center gap-1 text-xs font-bold text-blue-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+      : 'inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer';
+  }
+  if (satIcon) {
+    satIcon.setAttribute('class', 'w-3.5 h-3.5 shrink-0 ' + (next === 'satellite' ? 'text-blue-600' : 'text-slate-400'));
+  }
+  if (switchBtn) {
+    switchBtn.setAttribute('aria-checked', next === 'satellite' ? 'true' : 'false');
+    switchBtn.title = next === 'street' ? 'Switch to Satellite View' : 'Switch to Street View';
+    switchBtn.className = 'relative inline-flex h-5 w-10 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#374151]/30 ' +
+      (next === 'satellite' ? 'bg-blue-600 border-blue-700' : 'bg-[#374151] border-slate-700');
+  }
+  if (thumb) {
+    thumb.className = 'inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ' +
+      (next === 'satellite' ? 'translate-x-[20px]' : 'translate-x-0.5');
+  }
+}
+
+function toggleGasMapBaseLayer() {
+  setGasMapBaseLayer(gasMapBaseLayer === 'street' ? 'satellite' : 'street');
+}
+
 function stopGasLiveTracking() {
+  gasIsTrackingGps = false;
+  gasIsLocating = false;
+  gasFirstFixPending = false;
+  gasFollowUser = false;
   if (propertiesMapInstance && typeof propertiesMapInstance.stopLocate === 'function') {
     propertiesMapInstance.stopLocate();
   }
   detachGasOrientationListeners_();
-  gasIsLocating = false;
-  gasIsTrackingGps = false;
-  gasFirstFixPending = false;
+  if (propertiesGpsLayer) {
+    propertiesGpsLayer.clearLayers();
+  }
+  propertiesUserMarker = null;
+  propertiesUserCircle = null;
+  gasUserLocation = null;
+  gasCompassHeading = null;
+  gasLastCompassHeading = null;
   updateGasMapControlStates();
 }
 
@@ -1563,22 +1682,7 @@ function renderPropertiesMap() {
       maxZoom: 19
     });
 
-    propertiesStreetLayer.addTo(propertiesMapInstance);
-
-    L.control.layers(
-      {
-        'Street Map': propertiesStreetLayer,
-        'Satellite': propertiesSatelliteLayer
-      },
-      null,
-      { position: 'topright', collapsed: false }
-    ).addTo(propertiesMapInstance);
-
-    propertiesMapInstance.on('baselayerchange', function(e) {
-      if (e && e.layer && typeof e.layer.bringToBack === 'function') {
-        e.layer.bringToBack();
-      }
-    });
+    setGasMapBaseLayer(gasMapBaseLayer);
 
     propertiesRouteLayer = L.layerGroup().addTo(propertiesMapInstance);
     propertiesGpsLayer = L.layerGroup().addTo(propertiesMapInstance);
@@ -1592,6 +1696,7 @@ function renderPropertiesMap() {
     });
 
     propertiesMapInstance.on('locationfound', function(e) {
+      if (!gasIsTrackingGps) return;
       gasIsLocating = false;
       const lat = e.latlng.lat;
       const lng = e.latlng.lng;
@@ -1906,33 +2011,32 @@ function renderPropertiesMap() {
 }
 
 function setLedgerViewMode(mode) {
-  appState.ledgerViewMode = mode;
-  document.getElementById('btnViewCompact').className = mode === 'compact'
-    ? 'px-2.5 py-1.5 text-xs font-semibold rounded-md bg-[#374151] text-white cursor-pointer'
-    : 'px-2.5 py-1.5 text-xs font-semibold rounded-md text-gray-600 hover:text-gray-900 cursor-pointer';
-  document.getElementById('btnViewDetail').className = mode === 'detail'
-    ? 'px-2.5 py-1.5 text-xs font-semibold rounded-md bg-[#374151] text-white cursor-pointer'
-    : 'px-2.5 py-1.5 text-xs font-semibold rounded-md text-gray-600 hover:text-gray-900 cursor-pointer';
-  const btnMap = document.getElementById('btnViewMap');
-  if (btnMap) {
-    btnMap.className = mode === 'map'
-      ? 'px-2.5 py-1.5 text-xs font-semibold rounded-md bg-[#374151] text-white cursor-pointer inline-flex items-center gap-1'
-      : 'px-2.5 py-1.5 text-xs font-semibold rounded-md text-gray-600 hover:text-gray-900 cursor-pointer inline-flex items-center gap-1';
+  const resolvedMode = mode === 'detail' ? 'detail' : 'compact';
+  appState.ledgerViewMode = resolvedMode;
+
+  const btnCompact = document.getElementById('btnViewCompact');
+  if (btnCompact) {
+    btnCompact.className = resolvedMode === 'compact'
+      ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-[#374151] text-white cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shadow-sm'
+      : 'px-3 py-1.5 text-xs font-semibold rounded-md text-gray-700 hover:text-gray-900 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap';
+    const compactSvg = btnCompact.querySelector('svg');
+    if (compactSvg) {
+      compactSvg.setAttribute('class', 'w-3.5 h-3.5 shrink-0 ' + (resolvedMode === 'compact' ? 'text-[#d4af37]' : 'text-gray-500'));
+    }
   }
 
-  const isMap = mode === 'map';
-  const mapBox = document.getElementById('ledgerMapContainer');
-  const tableBox = document.getElementById('ledgerTableContainer');
-  const pageBar = document.getElementById('ledgerPaginationBar');
-  if (mapBox) mapBox.classList.toggle('hidden', !isMap);
-  if (tableBox) tableBox.classList.toggle('hidden', isMap);
-  if (pageBar) pageBar.classList.toggle('hidden', isMap);
-
-  if (isMap) {
-    renderPropertiesMap();
-  } else {
-    renderData({ records: appState.properties, totalCount: appState.properties.length, page: appState.page, totalPages: appState.totalPages, metrics: appState.lastMetrics });
+  const btnDetail = document.getElementById('btnViewDetail');
+  if (btnDetail) {
+    btnDetail.className = resolvedMode === 'detail'
+      ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-[#374151] text-white cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shadow-sm'
+      : 'px-3 py-1.5 text-xs font-semibold rounded-md text-gray-700 hover:text-gray-900 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap';
+    const detailSvg = btnDetail.querySelector('svg');
+    if (detailSvg) {
+      detailSvg.setAttribute('class', 'w-3.5 h-3.5 shrink-0 ' + (resolvedMode === 'detail' ? 'text-[#d4af37]' : 'text-gray-500'));
+    }
   }
+
+  renderData({ records: appState.properties, totalCount: appState.properties.length, page: appState.page, totalPages: appState.totalPages, metrics: appState.lastMetrics });
 }
 
 function loadProperties() {
@@ -1969,7 +2073,7 @@ function renderData(data) {
   if (data && data.metrics) appState.lastMetrics = data.metrics;
   const m = (data && data.metrics) || appState.lastMetrics || {};
 
-  if (appState.ledgerViewMode === 'map') {
+  if (appState.activeSection === 'map') {
     renderPropertiesMap();
   }
 
@@ -2047,7 +2151,7 @@ function renderData(data) {
     const status = String((row && row.status) || 'Pending').toLowerCase();
     let badgeClass = status === 'paid' ? 'badge-paid' : (status === 'partial' ? 'badge-partial' : 'badge-pending');
     let statusText = status === 'paid' ? 'Paid' : (status === 'partial' ? 'Partial' : 'Pending');
-    const isSettled = (row.balance <= 0 && row.totalAmount > 0);
+    const isSettled = (status === 'paid') || (row.balance <= 0 && row.totalAmount > 0);
     const rowRef = row.rowNumber || (idx + 2);
     const idDisplay = row.compoundId
       ? escapeHtml(row.compoundId)
@@ -2105,10 +2209,12 @@ function renderData(data) {
           '<td><span class="' + badgeClass + '">' + statusText + '</span></td>' +
           '<td class="text-right whitespace-nowrap">' +
             '<div class="flex items-center justify-end gap-1">' +
-              '<button type="button" onclick="openEditPropertyModal(\'' + escapeJsAttr(row.compoundId) + '\', ' + rowRef + ')" class="btn-bac-outline text-[11px] py-1 px-2">' + iconUpdate + '<span>Update</span></button>' +
+              (isSettled
+                ? ('<button type="button" disabled title="Rates settled in full \u2014 invoice disabled" class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-gray-100 text-gray-400 border border-gray-200 rounded opacity-60 cursor-not-allowed whitespace-nowrap">' + iconInvoice + '<span>Invoice</span></button>')
+                : ('<button type="button" onclick="openDemandNote(\'' + escapeJsAttr(row.compoundId) + '\', ' + rowRef + ')" class="btn-bac-outline text-[11px] py-1 px-2">' + iconInvoice + '<span>Invoice</span></button>')) +
               (!isSettled ? ('<button type="button" onclick="openPaymentModal(\'' + escapeJsAttr(row.compoundId) + '\', ' + rowRef + ')" class="btn-bac-primary text-[11px] py-1 px-2 rounded shadow-sm">' + iconPay + '<span>Pay</span></button>') : '') +
-              '<button type="button" onclick="openDemandNote(\'' + escapeJsAttr(row.compoundId) + '\', ' + rowRef + ')" class="btn-bac-outline text-[11px] py-1 px-2">' + iconInvoice + '<span>Invoice</span></button>' +
               (row.amountPaid > 0 ? ('<button type="button" onclick="openReceipt(\'' + escapeJsAttr(row.compoundId) + '\', null, ' + rowRef + ')" class="btn-bac-gold text-[11px] py-1 px-2 text-gray-900 font-bold">' + iconReceipt + '<span>Receipt</span></button>') : '') +
+              '<button type="button" onclick="openEditPropertyModal(\'' + escapeJsAttr(row.compoundId) + '\', ' + rowRef + ')" class="btn-bac-outline text-[11px] py-1 px-2">' + iconUpdate + '<span>Update</span></button>' +
             '</div>' +
           '</td>' +
         '</tr>';
@@ -2276,11 +2382,16 @@ function findPropertyRecord(compoundId, rowNumber) {
  */
 let searchTimer = null;
 function handleSearch(val) {
+  const searchEl = document.getElementById('searchInput');
+  if (searchEl && searchEl.value !== val) searchEl.value = val;
+  const mapSearchEl = document.getElementById('mapSearchInput');
+  if (mapSearchEl && mapSearchEl.value !== val) mapSearchEl.value = val;
+
   clearTimeout(searchTimer);
   searchTimer = setTimeout(function() {
     appState.searchQuery = val;
     appState.page = 1;
-    if (appState.ledgerViewMode === 'map') {
+    if (appState.activeSection === 'map') {
       renderPropertiesMap();
     } else {
       loadProperties();
@@ -2288,19 +2399,31 @@ function handleSearch(val) {
   }, 300);
 }
 
+function handleMapSearch(val) {
+  handleSearch(val);
+}
+
 function setStatusFilter(filter) {
   appState.statusFilter = filter;
   appState.page = 1;
-  
+
   document.querySelectorAll('.filter-btn').forEach(function(btn) {
-    btn.className = 'filter-btn px-3 py-1.5 text-xs font-medium rounded-md text-gray-600 hover:text-gray-900';
+    btn.className = 'filter-btn px-2.5 py-1.5 text-xs font-medium rounded-md text-gray-600 hover:text-gray-900 whitespace-nowrap';
   });
   const activeBtn = document.getElementById('filter' + filter);
   if (activeBtn) {
-    activeBtn.className = 'filter-btn px-3 py-1.5 text-xs font-medium rounded-md bg-white text-gray-900 shadow-sm font-semibold';
+    activeBtn.className = 'filter-btn px-2.5 py-1.5 text-xs font-medium rounded-md bg-white text-gray-900 shadow-sm font-semibold whitespace-nowrap';
   }
-  
-  if (appState.ledgerViewMode === 'map') {
+
+  document.querySelectorAll('.map-filter-btn').forEach(function(btn) {
+    btn.className = 'map-filter-btn px-2.5 py-1 text-xs font-medium rounded-md text-gray-600 hover:text-gray-900 whitespace-nowrap';
+  });
+  const activeMapBtn = document.getElementById('mapFilter' + filter);
+  if (activeMapBtn) {
+    activeMapBtn.className = 'map-filter-btn px-2.5 py-1 text-xs font-medium rounded-md bg-white text-gray-900 shadow-sm font-semibold whitespace-nowrap';
+  }
+
+  if (appState.activeSection === 'map') {
     renderPropertiesMap();
   } else {
     loadProperties();
@@ -2440,17 +2563,17 @@ function buildGasDemandNoteSheetHtml_(r, zoneName, s, qrDomId, optBatchBanner, o
     '<div class="' + sheetClass + '">' +
       bannerHtml +
       '<div class="official-invoice-watermark" aria-hidden="true">' +
-        '<img src="' + BAC_LOGO_SRC + '" alt="" class="print-watermark" style="width:300px;height:300px;object-fit:contain;opacity:0.11;" />' +
+        '<img src="' + BAC_LOGO_SRC + '" alt="" class="print-watermark" style="width:420px;height:420px;object-fit:contain;opacity:0.17;mix-blend-mode:multiply;" />' +
       '</div>' +
 
-      '<div class="relative z-10 space-y-4">' +
-        '<div class="flex items-start justify-between gap-3 pb-3 border-b-2 border-gray-800">' +
-          '<div class="w-[72px] h-[72px] shrink-0 rounded-full overflow-hidden border-2 border-[#d4af37] bg-white p-0.5 mt-0.5">' +
+      '<div class="relative z-10 space-y-4 doc-print-compact">' +
+        '<div class="flex items-start justify-between gap-3 pb-3 border-b-2 border-gray-800 doc-print-header">' +
+          '<div class="w-[72px] h-[72px] shrink-0 rounded-full overflow-hidden border-2 border-[#d4af37] bg-white p-0.5 mt-0.5 doc-print-crest">' +
             '<img src="' + BAC_LOGO_SRC + '" alt="BAC Logo" class="w-full h-full object-contain rounded-full" />' +
           '</div>' +
 
           '<div class="text-center flex-1 leading-snug px-2">' +
-            '<h2 class="text-base sm:text-lg font-black text-gray-900 tracking-wide uppercase">' +
+            '<h2 class="text-base sm:text-lg font-black text-gray-900 tracking-wide uppercase doc-print-council">' +
               'BRIKAMA AREA COUNCIL &ndash; WEST COAST REGION' +
             '</h2>' +
             '<p class="text-[11px] font-bold text-gray-900 uppercase mt-0.5">' + escapeHtml(s.councilAddress) + '</p>' +
@@ -2462,13 +2585,13 @@ function buildGasDemandNoteSheetHtml_(r, zoneName, s, qrDomId, optBatchBanner, o
           '</div>' +
 
           '<div class="shrink-0 flex flex-col items-center">' +
-            '<div class="w-[72px] h-[72px] border border-gray-300 bg-white p-0.5 flex items-center justify-center" id="' + escapeHtml(qrDomId) + '"></div>' +
+            '<div class="w-[72px] h-[72px] border border-gray-300 bg-white p-0.5 flex items-center justify-center doc-print-qr" id="' + escapeHtml(qrDomId) + '"></div>' +
             '<span class="text-[9px] text-gray-900 font-bold font-mono mt-0.5 uppercase tracking-tight">Scan to Pay</span>' +
           '</div>' +
         '</div>' +
 
         '<div class="border border-gray-800 grid grid-cols-1 sm:grid-cols-2 text-xs bg-transparent">' +
-          '<div class="p-3 space-y-1.5 sm:border-r border-b sm:border-b-0 border-gray-300">' +
+          '<div class="p-3 space-y-1.5 sm:border-r border-b sm:border-b-0 border-gray-300 doc-print-grid-col">' +
             '<div class="flex items-baseline justify-between gap-2 border-b border-dotted border-gray-300 pb-1">' +
               '<span class="font-bold text-gray-800 shrink-0">Compound ID:</span>' +
               '<span class="font-mono font-extrabold text-gray-900 text-right">' + escapeHtml(displayCid) + '</span>' +
@@ -2487,7 +2610,7 @@ function buildGasDemandNoteSheetHtml_(r, zoneName, s, qrDomId, optBatchBanner, o
             '</div>' +
           '</div>' +
 
-          '<div class="p-3 space-y-1.5">' +
+          '<div class="p-3 space-y-1.5 doc-print-grid-col">' +
             '<div class="flex items-baseline justify-between gap-2 border-b border-dotted border-gray-300 pb-1">' +
               '<span class="font-bold text-gray-800 shrink-0">Address:</span>' +
               '<span class="font-semibold text-gray-900 text-right">' + escapeHtml(zoneName) + ', West Coast Region</span>' +
@@ -2507,39 +2630,39 @@ function buildGasDemandNoteSheetHtml_(r, zoneName, s, qrDomId, optBatchBanner, o
           '</div>' +
         '</div>' +
 
-        '<div class="text-center pt-1">' +
-          '<h3 class="text-lg font-black tracking-widest uppercase text-gray-900 underline underline-offset-4">INVOICE</h3>' +
-          '<p class="text-xs font-semibold text-gray-800 uppercase tracking-wide mt-1.5">' +
+        '<div class="text-center pt-1 doc-print-title-block">' +
+          '<h3 class="text-lg font-black tracking-widest uppercase text-gray-900 underline underline-offset-4 doc-print-title">INVOICE</h3>' +
+          '<p class="text-xs font-semibold text-gray-800 uppercase tracking-wide mt-1.5 doc-print-subtitle">' +
             'VALUED PROPERTY RATES FEE FOR THE YEAR ' + escapeHtml(s.fiscalYear) +
           '</p>' +
         '</div>' +
 
         '<div class="border border-gray-800 bg-transparent text-xs">' +
-          '<div class="px-3.5 py-2 bg-gray-100/75 border-b border-gray-800 flex items-center justify-between">' +
+          '<div class="px-3.5 py-2 bg-gray-100/35 border-b border-gray-800 flex items-center justify-between doc-print-subhdr">' +
             '<span class="font-bold uppercase tracking-wider text-gray-900">Property Statutory Valuation</span>' +
             '<span class="text-[11px] font-semibold text-gray-600">Assigned Category Basis</span>' +
           '</div>' +
           '<div class="divide-y divide-gray-200">' +
-            '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-semibold text-gray-700">Property Classification</span>' +
               '<span class="font-bold text-gray-900 text-right">' + escapeHtml(valuation.categoryName) + '</span>' +
             '</div>' +
             (valuation.hasMinimumValuation ? (
-              '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+              '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
                 '<span class="font-semibold text-gray-700">Minimum Ratable Valuation</span>' +
                 '<span class="font-mono font-semibold text-gray-900 text-right">' + escapeHtml(valuation.minimumValuationDisplay) + '</span>' +
               '</div>' +
-              '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+              '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
                 '<span class="font-semibold text-gray-700">Statutory Rate Charged</span>' +
                 '<span class="font-mono font-semibold text-gray-900 text-right">' + escapeHtml(valuation.rateChargedDisplay) + '</span>' +
               '</div>'
             ) : (
-              '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+              '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
                 '<span class="font-semibold text-gray-700">Valuation Basis</span>' +
                 '<span class="font-semibold text-gray-900 text-right">' + escapeHtml(valuation.minimumValuationDisplay) + '</span>' +
               '</div>'
             )) +
-            '<div class="px-3.5 py-2 bg-gray-50/75 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 bg-gray-50/30 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-bold text-gray-900">Annual Valuation Charge</span>' +
               '<span class="font-mono font-bold text-gray-900 text-right">' + escapeHtml(valuation.formulaDisplay) + '</span>' +
             '</div>' +
@@ -2547,70 +2670,70 @@ function buildGasDemandNoteSheetHtml_(r, zoneName, s, qrDomId, optBatchBanner, o
         '</div>' +
 
         '<div class="border border-gray-800 bg-transparent text-xs">' +
-          '<div class="px-3.5 py-1.5 bg-gray-100/75 border-b border-gray-300">' +
+          '<div class="px-3.5 py-1.5 bg-gray-100/35 border-b border-gray-300 doc-print-subhdr">' +
             '<span class="font-bold uppercase tracking-wider text-gray-900">Arrears</span>' +
           '</div>' +
           '<div class="divide-y divide-gray-200">' +
-            '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-semibold text-gray-700">Arrears Duration</span>' +
               '<span class="font-mono font-semibold text-gray-900 text-right">' + escapeHtml(r.arrearsDuration || (Number(r.arrearsAmount) > 0 ? 'Prior Years' : 'None')) + '</span>' +
             '</div>' +
-            '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-semibold text-gray-700">Arrears Amount</span>' +
               '<span class="font-mono font-bold text-gray-900 text-right">GMD ' + (Number(r.arrearsAmount) || 0).toLocaleString() + '</span>' +
             '</div>' +
           '</div>' +
 
-          '<div class="px-3.5 py-1.5 bg-gray-100/75 border-y border-gray-300">' +
+          '<div class="px-3.5 py-1.5 bg-gray-100/35 border-y border-gray-300 doc-print-subhdr">' +
             '<span class="font-bold uppercase tracking-wider text-gray-900">Current (' + escapeHtml(s.fiscalYear) + ')</span>' +
           '</div>' +
           '<div class="divide-y divide-gray-200">' +
-            '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-semibold text-gray-700">Amount Due</span>' +
               '<span class="font-mono font-bold text-gray-900 text-right">GMD ' + (Number(r.amount2026) || 0).toLocaleString() + '</span>' +
             '</div>' +
             (Number(r.amountPaid) > 0 ? (
-              '<div class="px-3.5 py-2 flex items-center justify-between gap-4 bg-gray-50/75">' +
+              '<div class="px-3.5 py-2 flex items-center justify-between gap-4 bg-gray-50/30 doc-print-row">' +
                 '<span class="font-semibold text-gray-700">Total Billed Assessment</span>' +
                 '<span class="font-mono font-semibold text-gray-900 text-right">GMD ' + (Number(r.totalAmount) || 0).toLocaleString() + '</span>' +
               '</div>' +
-              '<div class="px-3.5 py-2 flex items-center justify-between gap-4 bg-gray-50/75">' +
+              '<div class="px-3.5 py-2 flex items-center justify-between gap-4 bg-gray-50/30 doc-print-row">' +
                 '<span class="font-semibold text-gray-700">Less Amount Paid (GTR #' + escapeHtml(r.gtrNo || 'Official Receipt') + ')</span>' +
                 '<span class="font-mono font-semibold text-emerald-800 text-right">- GMD ' + Number(r.amountPaid).toLocaleString() + '</span>' +
               '</div>'
             ) : '') +
           '</div>' +
 
-          '<div class="px-3.5 py-3 bg-gray-50/75 border-t-2 border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+          '<div class="px-3.5 py-3 bg-gray-50/30 border-t-2 border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 doc-print-total-band">' +
             '<div>' +
               '<span class="font-bold text-gray-900 uppercase tracking-wide block">Total Amount Due (In Words):</span>' +
               '<span class="font-semibold italic text-gray-800 mt-0.5 block">' + escapeHtml(numberToWordsGambian(netDue)) + '</span>' +
             '</div>' +
-            '<div class="shrink-0 border-2 border-gray-900 bg-white px-4 py-2 text-right">' +
+            '<div class="shrink-0 border-2 border-gray-900 bg-white/75 px-4 py-2 text-right doc-print-amount-box">' +
               '<span class="block text-[10px] font-bold uppercase tracking-wider text-gray-500">Total Amount Due</span>' +
-              '<span class="font-mono text-base font-black text-gray-900">GMD ' + netDue.toLocaleString() + '</span>' +
+              '<span class="font-mono text-base font-black text-gray-900 doc-print-amount-val">GMD ' + netDue.toLocaleString() + '</span>' +
             '</div>' +
           '</div>' +
         '</div>' +
 
-        '<div class="pt-1 space-y-2 text-xs text-gray-900">' +
+        '<div class="pt-1 space-y-2 text-xs text-gray-900 doc-print-notice">' +
           '<p class="leading-relaxed">' +
             'Payment should be made within 21 days of the day of receiving this invoice. Failure to pay on the due date may result in <strong>LEGAL</strong> action being taken against you.' +
           '</p>' +
-          '<p class="text-sm font-bold text-gray-950">' +
+          '<p class="text-sm font-bold text-gray-950 doc-print-due-date">' +
             'Due Date: ' + escapeHtml(s.demandNoteDueDate) +
           '</p>' +
         '</div>' +
 
-        '<div class="space-y-2 pt-1">' +
-          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">' +
-            '<div class="p-2.5 bg-transparent border border-gray-300">' +
+        '<div class="space-y-2 pt-1 doc-print-channels">' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px] doc-print-channels-grid">' +
+            '<div class="p-2.5 bg-transparent border border-gray-300 doc-print-channel-box">' +
               '<p class="font-bold text-gray-800 uppercase tracking-wider mb-1">Council Bank Accounts:</p>' +
               (s.bankAccounts || []).map(function(acc) {
                 return '<p>&bull; <strong>' + escapeHtml(acc.bank) + ':</strong> <span class="font-mono">' + escapeHtml(acc.accountNo) + '</span></p>';
               }).join('') +
             '</div>' +
-            '<div class="p-2.5 bg-transparent border border-gray-300">' +
+            '<div class="p-2.5 bg-transparent border border-gray-300 doc-print-channel-box">' +
               '<p class="font-bold text-gray-800 uppercase tracking-wider mb-1">Mobile Money Payment:</p>' +
               (s.mobileMoney || []).map(function(m) {
                 return '<p>&bull; <strong>' + escapeHtml(m.provider) + ':</strong> <span class="font-mono">' + escapeHtml(m.code) + '</span></p>';
@@ -2619,7 +2742,7 @@ function buildGasDemandNoteSheetHtml_(r, zoneName, s, qrDomId, optBatchBanner, o
             '</div>' +
           '</div>' +
 
-          '<div class="p-2.5 bg-gray-50/75 border border-gray-300 text-[10px]">' +
+          '<div class="p-2.5 bg-gray-50/30 border border-gray-300 text-[10px] doc-print-link-box">' +
             '<span class="font-bold text-gray-900 uppercase tracking-wider block">' +
               'Online Payment Link (Click or Type to Pay):' +
             '</span>' +
@@ -2629,7 +2752,7 @@ function buildGasDemandNoteSheetHtml_(r, zoneName, s, qrDomId, optBatchBanner, o
           '</div>' +
         '</div>' +
 
-        '<div class="flex justify-between items-end pt-4 border-t border-gray-300 text-xs">' +
+        '<div class="flex justify-between items-end pt-4 border-t border-gray-300 text-xs doc-print-footer">' +
           '<div>' +
             '<div class="stamp-watermark text-xs">OFFICIAL INVOICE &middot; BAC REVENUE</div>' +
             '<p class="text-[10px] text-gray-500 mt-1">Local Government Act 2002 &middot; Computer Generated Assessment</p>' +
@@ -2797,6 +2920,175 @@ function printBatchDemandNotes() {
   window.print();
 }
 
+function computeGasReceiptVerificationToken_(gtrNumber, compoundId, zoneName, amountPaid, paidDate) {
+  const seed = String(gtrNumber || '') + '|' + String(compoundId || '') + '|' + String(zoneName || '') + '|' + Math.round(Number(amountPaid) || 0) + '|' + String(paidDate || '');
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  let hex = (hash >>> 0).toString(16).toUpperCase();
+  while (hex.length < 8) hex = '0' + hex;
+  return 'BAC-' + hex;
+}
+
+function buildGasReceiptVerificationUrl_(gtrNumber, compoundId, zoneName, amountPaid, paidDate) {
+  const safeGtr = encodeURIComponent(gtrNumber || '000053265');
+  const token = computeGasReceiptVerificationToken_(gtrNumber, compoundId, zoneName, amountPaid, paidDate);
+  const shortUrl = 'https' + GAS_PROTO_SEP + 'verify.bac.gm/receipt/' + safeGtr;
+  const displayShort = 'verify.bac.gm/receipt/' + safeGtr;
+  const query =
+    'compound=' + encodeURIComponent(compoundId || 'UNASSIGNED') +
+    '&zone=' + encodeURIComponent(zoneName || '') +
+    '&amount=' + Math.round(Number(amountPaid) || 0) +
+    '&date=' + encodeURIComponent(paidDate || '') +
+    '&token=' + encodeURIComponent(token);
+  return {
+    fullUrl: shortUrl + '?' + query,
+    shortUrl: shortUrl,
+    displayShort: displayShort,
+    token: token
+  };
+}
+
+function resetGasReceiptQrControls_() {
+  const btn = document.getElementById('btnGenerateReceiptQr');
+  const lbl = document.getElementById('btnGenerateReceiptQrLabel');
+  if (btn) {
+    btn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#374151] bg-[#374151] hover:bg-[#1f2937] text-white shadow-xs transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer';
+  }
+  if (lbl) {
+    lbl.textContent = 'Generate QR Code';
+  }
+  const bar = document.getElementById('receiptVerificationBar');
+  if (bar) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+  }
+  const preview = document.getElementById('receiptVerificationPreview');
+  if (preview) {
+    preview.classList.add('hidden');
+    preview.innerHTML = '';
+  }
+}
+
+function generateGasReceiptVerificationQr() {
+  const ctx = appState.activeDocumentContext;
+  if (!ctx || ctx.docType !== 'receipt') return;
+  const verification = ctx.verification || buildGasReceiptVerificationUrl_(ctx.gtrNo, ctx.compoundId, ctx.zone, ctx.amountPaid, ctx.paidDate);
+  ctx.verification = verification;
+  ctx.qrGenerated = true;
+
+  const qrSlot = document.getElementById('receiptQrSlot');
+  if (qrSlot) {
+    qrSlot.innerHTML =
+      '<button type="button" onclick="toggleGasReceiptVerificationPreview()" title="Click to preview simulated public verification page" class="cursor-pointer focus:outline-none">' +
+        '<div class="w-[72px] h-[72px] border border-gray-300 bg-white p-0.5 flex items-center justify-center doc-print-qr" id="receiptQR"></div>' +
+      '</button>' +
+      '<span class="text-[9px] text-gray-900 font-bold font-mono mt-0.5 uppercase tracking-tight">Scan to Verify</span>';
+  }
+  renderQrIntoContainer('receiptQR', verification.fullUrl);
+
+  const footerNote = document.getElementById('receiptFooterVerificationText');
+  if (footerNote) {
+    footerNote.innerHTML = 'Verify: <span class="font-mono font-semibold text-gray-700">' + escapeHtml(verification.displayShort) + '</span> &middot; ' + escapeHtml(verification.token);
+  }
+
+  const btn = document.getElementById('btnGenerateReceiptQr');
+  const lbl = document.getElementById('btnGenerateReceiptQrLabel');
+  if (btn) {
+    btn.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 shadow-xs transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer';
+  }
+  if (lbl) {
+    lbl.textContent = 'Regenerate QR';
+  }
+
+  const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const bar = document.getElementById('receiptVerificationBar');
+  if (bar) {
+    bar.innerHTML =
+      '<div class="min-w-0 flex items-start sm:items-center gap-2">' +
+        '<svg class="w-4 h-4 text-emerald-700 shrink-0 mt-0.5 sm:mt-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>' +
+        '<div class="min-w-0">' +
+          '<div class="flex flex-wrap items-center gap-1.5">' +
+            '<span class="font-bold text-emerald-950">Public Verification URL (Simulated):</span>' +
+            '<span class="font-mono text-[11px] font-bold text-emerald-800 bg-white border border-emerald-200 px-1.5 py-0.5 rounded">' + escapeHtml(verification.token) + '</span>' +
+            '<span class="text-[10px] text-emerald-700">Generated ' + escapeHtml(stamp) + '</span>' +
+          '</div>' +
+          '<p class="font-mono text-[11px] text-emerald-800 truncate max-w-md mt-0.5" title="' + escapeHtml(verification.fullUrl) + '">' + escapeHtml(verification.fullUrl) + '</p>' +
+        '</div>' +
+      '</div>' +
+      '<div class="flex items-center gap-1.5 shrink-0">' +
+        '<button type="button" id="btnCopyReceiptVerifyUrl" onclick="copyGasReceiptVerificationUrl()" class="px-2.5 py-1 text-[11px] font-semibold bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-md inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">Copy URL</button>' +
+        '<button type="button" onclick="toggleGasReceiptVerificationPreview()" class="px-2.5 py-1 text-[11px] font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-md inline-flex items-center gap-1 cursor-pointer whitespace-nowrap">Verify Link Preview</button>' +
+      '</div>';
+    bar.classList.remove('hidden');
+  }
+
+  const banner = document.getElementById('receiptArchiveBanner');
+  if (banner) {
+    banner.innerHTML =
+      '<div><strong>Verification QR Code generated for GTR #' + escapeHtml(ctx.gtrNo) + '</strong>' +
+      '<div class="text-[11px] mt-0.5 break-all">Public Verification URL (Simulated): ' + escapeHtml(verification.fullUrl) + '</div></div>' +
+      '<button type="button" onclick="document.getElementById(\'receiptArchiveBanner\').classList.add(\'hidden\')" class="text-xs font-bold px-2 py-1 rounded hover:bg-black/5 self-end sm:self-center cursor-pointer">Dismiss</button>';
+    banner.classList.remove('hidden');
+  }
+}
+
+function copyGasReceiptVerificationUrl() {
+  const ctx = appState.activeDocumentContext;
+  if (!ctx || !ctx.verification) return;
+  const url = ctx.verification.fullUrl;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(function() {
+      const btn = document.getElementById('btnCopyReceiptVerifyUrl');
+      if (btn) {
+        btn.textContent = 'Copied';
+        setTimeout(function() { btn.textContent = 'Copy URL'; }, 2000);
+      }
+    }).catch(function() {
+      showToast('Verification URL: ' + url);
+    });
+  } else {
+    showToast('Verification URL: ' + url);
+  }
+}
+
+function toggleGasReceiptVerificationPreview() {
+  const preview = document.getElementById('receiptVerificationPreview');
+  const ctx = appState.activeDocumentContext;
+  if (!preview || !ctx || !ctx.verification) return;
+  if (!preview.classList.contains('hidden')) {
+    preview.classList.add('hidden');
+    return;
+  }
+  const r = ctx.record || {};
+  const v = ctx.verification;
+  preview.innerHTML =
+    '<div class="flex items-start justify-between gap-3 pb-2.5 border-b border-emerald-200">' +
+      '<div class="flex items-center gap-2">' +
+        '<span class="w-7 h-7 rounded-full bg-emerald-700 text-white flex items-center justify-center shrink-0">' +
+          '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' +
+        '</span>' +
+        '<div>' +
+          '<p class="text-[10px] font-mono uppercase tracking-wider text-emerald-700 font-bold">verify.bac.gm &middot; Simulated Public Verification Portal</p>' +
+          '<h4 class="text-sm font-extrabold text-gray-900">Authentic Brikama Area Council Receipt Verified</h4>' +
+        '</div>' +
+      '</div>' +
+      '<button type="button" onclick="toggleGasReceiptVerificationPreview()" class="p-1 text-gray-400 hover:text-gray-700 rounded cursor-pointer font-bold">&times;</button>' +
+    '</div>' +
+    '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">' +
+      '<div><span class="text-[10px] uppercase font-semibold text-gray-500 block">GTR Receipt No.</span><span class="font-mono font-bold text-gray-900">#' + escapeHtml(ctx.gtrNo) + '</span></div>' +
+      '<div><span class="text-[10px] uppercase font-semibold text-gray-500 block">Compound ID</span><span class="font-mono font-bold text-gray-900">' + escapeHtml(ctx.compoundId) + '</span></div>' +
+      '<div><span class="text-[10px] uppercase font-semibold text-gray-500 block">Amount Verified</span><span class="font-mono font-bold text-emerald-800">GMD ' + (Number(ctx.amountPaid) || 0).toLocaleString() + '</span></div>' +
+      '<div><span class="text-[10px] uppercase font-semibold text-gray-500 block">Payment Date</span><span class="font-mono font-bold text-gray-900">' + escapeHtml(ctx.paidDate) + '</span></div>' +
+      '<div class="col-span-2"><span class="text-[10px] uppercase font-semibold text-gray-500 block">Taxpayer / Particulars</span><span class="font-bold text-gray-900">' + escapeHtml(r.particulars || r.owner || 'THE PROPERTY OWNER / OCCUPIER') + '</span></div>' +
+      '<div><span class="text-[10px] uppercase font-semibold text-gray-500 block">Collection Zone</span><span class="font-semibold text-gray-900">' + escapeHtml(ctx.zone) + '</span></div>' +
+      '<div><span class="text-[10px] uppercase font-semibold text-gray-500 block">Treasury Token</span><span class="font-mono font-bold text-emerald-800">' + escapeHtml(v.token) + '</span></div>' +
+    '</div>';
+  preview.classList.remove('hidden');
+}
+
 /**
  * Generate Official General Tax Receipt (GTR) - Matches Official Invoice Layout
  */
@@ -2828,7 +3120,7 @@ function openReceipt(compoundId, optPaymentRes, rowNumber) {
   const remainingBalance = (optPaymentRes && optPaymentRes.newBalance !== undefined)
     ? Math.max(0, Number(optPaymentRes.newBalance) || 0)
     : Math.max(0, (r.balance !== undefined ? Number(r.balance) : Math.max(0, totalAssessed - paidAmount)) || 0);
-  const qrPayload = 'BAC|GTR|' + gtrNumber + '|' + displayCid + '|' + appState.currentZone + '|GMD ' + paidAmount + '|' + paidDate;
+  const verificationLinks = buildGasReceiptVerificationUrl_(gtrNumber, displayCid, appState.currentZone, paidAmount, paidDate);
 
   appState.activeDocumentContext = {
     docType: 'receipt',
@@ -2838,10 +3130,13 @@ function openReceipt(compoundId, optPaymentRes, rowNumber) {
     gtrNo: gtrNumber,
     amountPaid: paidAmount,
     paidDate: paidDate,
+    verification: verificationLinks,
+    qrGenerated: false,
     record: r
   };
 
   closeAllDocShareMenus();
+  resetGasReceiptQrControls_();
   const banner = document.getElementById('receiptArchiveBanner');
   if (banner) {
     banner.classList.add('hidden');
@@ -2853,17 +3148,17 @@ function openReceipt(compoundId, optPaymentRes, rowNumber) {
   container.innerHTML =
     '<div class="official-document relative overflow-hidden bg-white text-gray-900">' +
       '<div class="official-invoice-watermark" aria-hidden="true">' +
-        '<img src="' + BAC_LOGO_SRC + '" alt="" class="print-watermark" style="width:300px;height:300px;object-fit:contain;opacity:0.11;" />' +
+        '<img src="' + BAC_LOGO_SRC + '" alt="" class="print-watermark" style="width:420px;height:420px;object-fit:contain;opacity:0.17;mix-blend-mode:multiply;" />' +
       '</div>' +
 
-      '<div class="relative z-10 space-y-4">' +
-        '<div class="flex items-start justify-between gap-3 pb-3 border-b-2 border-gray-800">' +
-          '<div class="w-[72px] h-[72px] shrink-0 rounded-full overflow-hidden border-2 border-[#d4af37] bg-white p-0.5 mt-0.5">' +
+      '<div class="relative z-10 space-y-4 doc-print-compact">' +
+        '<div class="flex items-start justify-between gap-3 pb-3 border-b-2 border-gray-800 doc-print-header">' +
+          '<div class="w-[72px] h-[72px] shrink-0 rounded-full overflow-hidden border-2 border-[#d4af37] bg-white p-0.5 mt-0.5 doc-print-crest">' +
             '<img src="' + BAC_LOGO_SRC + '" alt="BAC Logo" class="w-full h-full object-contain rounded-full" />' +
           '</div>' +
 
           '<div class="text-center flex-1 leading-snug px-2">' +
-            '<h2 class="text-base sm:text-lg font-black text-gray-900 tracking-wide uppercase">' +
+            '<h2 class="text-base sm:text-lg font-black text-gray-900 tracking-wide uppercase doc-print-council">' +
               'BRIKAMA AREA COUNCIL &ndash; WEST COAST REGION' +
             '</h2>' +
             '<p class="text-[11px] font-bold text-gray-900 uppercase mt-0.5">' + escapeHtml(s.councilAddress) + '</p>' +
@@ -2874,14 +3169,16 @@ function openReceipt(compoundId, optPaymentRes, rowNumber) {
             '</p>' +
           '</div>' +
 
-          '<div class="shrink-0 flex flex-col items-center">' +
-            '<div class="w-[72px] h-[72px] border border-gray-300 bg-white p-0.5 flex items-center justify-center" id="receiptQR"></div>' +
-            '<span class="text-[9px] text-gray-900 font-bold font-mono mt-0.5 uppercase tracking-tight">Scan to Verify</span>' +
+          '<div id="receiptQrSlot" class="shrink-0 flex flex-col items-center">' +
+            '<button type="button" onclick="generateGasReceiptVerificationQr()" title="Click to generate verification QR code for this receipt" class="no-print w-[72px] h-[72px] border border-dashed border-gray-400 bg-slate-50 hover:bg-slate-100 flex flex-col items-center justify-center gap-1 text-[9px] font-semibold text-gray-600 p-1 text-center cursor-pointer transition-colors">' +
+              '<svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path stroke-linecap="round" stroke-linejoin="round" d="M14 14h3v3h-3zM20 14v3h-3M14 20h6v-3"/></svg>' +
+              '<span class="leading-tight">Generate QR</span>' +
+            '</button>' +
           '</div>' +
         '</div>' +
 
         '<div class="border border-gray-800 grid grid-cols-1 sm:grid-cols-2 text-xs bg-transparent">' +
-          '<div class="p-3 space-y-1.5 sm:border-r border-b sm:border-b-0 border-gray-300">' +
+          '<div class="p-3 space-y-1.5 sm:border-r border-b sm:border-b-0 border-gray-300 doc-print-grid-col">' +
             '<div class="flex items-baseline justify-between gap-2 border-b border-dotted border-gray-300 pb-1">' +
               '<span class="font-bold text-gray-800 shrink-0">Compound ID:</span>' +
               '<span class="font-mono font-extrabold text-gray-900 text-right">' + escapeHtml(displayCid) + '</span>' +
@@ -2900,7 +3197,7 @@ function openReceipt(compoundId, optPaymentRes, rowNumber) {
             '</div>' +
           '</div>' +
 
-          '<div class="p-3 space-y-1.5">' +
+          '<div class="p-3 space-y-1.5 doc-print-grid-col">' +
             '<div class="flex items-baseline justify-between gap-2 border-b border-dotted border-gray-300 pb-1">' +
               '<span class="font-bold text-gray-800 shrink-0">Address:</span>' +
               '<span class="font-semibold text-gray-900 text-right">' + escapeHtml(appState.currentZone) + ', West Coast Region</span>' +
@@ -2920,39 +3217,39 @@ function openReceipt(compoundId, optPaymentRes, rowNumber) {
           '</div>' +
         '</div>' +
 
-        '<div class="text-center pt-1">' +
-          '<h3 class="text-lg font-black tracking-widest uppercase text-gray-900 underline underline-offset-4">OFFICIAL RECEIPT</h3>' +
-          '<p class="text-xs font-semibold text-gray-800 uppercase tracking-wide mt-1.5">' +
+        '<div class="text-center pt-1 doc-print-title-block">' +
+          '<h3 class="text-lg font-black tracking-widest uppercase text-gray-900 underline underline-offset-4 doc-print-title">OFFICIAL RECEIPT</h3>' +
+          '<p class="text-xs font-semibold text-gray-800 uppercase tracking-wide mt-1.5 doc-print-subtitle">' +
             'VALUED PROPERTY RATES PAYMENT FOR THE YEAR ' + escapeHtml(s.fiscalYear) +
           '</p>' +
         '</div>' +
 
         '<div class="border border-gray-800 bg-transparent text-xs">' +
-          '<div class="px-3.5 py-2 bg-gray-100/75 border-b border-gray-800 flex items-center justify-between">' +
+          '<div class="px-3.5 py-2 bg-gray-100/35 border-b border-gray-800 flex items-center justify-between doc-print-subhdr">' +
             '<span class="font-bold uppercase tracking-wider text-gray-900">Property Statutory Valuation</span>' +
             '<span class="text-[11px] font-semibold text-gray-600">Assigned Category Basis</span>' +
           '</div>' +
           '<div class="divide-y divide-gray-200">' +
-            '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-semibold text-gray-700">Property Classification</span>' +
               '<span class="font-bold text-gray-900 text-right">' + escapeHtml(valuation.categoryName) + '</span>' +
             '</div>' +
             (valuation.hasMinimumValuation ? (
-              '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+              '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
                 '<span class="font-semibold text-gray-700">Minimum Ratable Valuation</span>' +
                 '<span class="font-mono font-semibold text-gray-900 text-right">' + escapeHtml(valuation.minimumValuationDisplay) + '</span>' +
               '</div>' +
-              '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+              '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
                 '<span class="font-semibold text-gray-700">Statutory Rate Charged</span>' +
                 '<span class="font-mono font-semibold text-gray-900 text-right">' + escapeHtml(valuation.rateChargedDisplay) + '</span>' +
               '</div>'
             ) : (
-              '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+              '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
                 '<span class="font-semibold text-gray-700">Valuation Basis</span>' +
                 '<span class="font-semibold text-gray-900 text-right">' + escapeHtml(valuation.minimumValuationDisplay) + '</span>' +
               '</div>'
             )) +
-            '<div class="px-3.5 py-2 bg-gray-50/75 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 bg-gray-50/30 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-bold text-gray-900">Annual Valuation Charge</span>' +
               '<span class="font-mono font-bold text-gray-900 text-right">' + escapeHtml(valuation.formulaDisplay) + '</span>' +
             '</div>' +
@@ -2960,77 +3257,77 @@ function openReceipt(compoundId, optPaymentRes, rowNumber) {
         '</div>' +
 
         '<div class="border border-gray-800 bg-transparent text-xs">' +
-          '<div class="px-3.5 py-1.5 bg-gray-100/75 border-b border-gray-300">' +
+          '<div class="px-3.5 py-1.5 bg-gray-100/35 border-b border-gray-300 doc-print-subhdr">' +
             '<span class="font-bold uppercase tracking-wider text-gray-900">Arrears</span>' +
           '</div>' +
           '<div class="divide-y divide-gray-200">' +
-            '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-semibold text-gray-700">Arrears Duration</span>' +
               '<span class="font-mono font-semibold text-gray-900 text-right">' + escapeHtml(r.arrearsDuration || (Number(r.arrearsAmount) > 0 ? 'Prior Years' : 'None')) + '</span>' +
             '</div>' +
-            '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-semibold text-gray-700">Arrears Amount</span>' +
               '<span class="font-mono font-bold text-gray-900 text-right">GMD ' + (Number(r.arrearsAmount) || 0).toLocaleString() + '</span>' +
             '</div>' +
           '</div>' +
 
-          '<div class="px-3.5 py-1.5 bg-gray-100/75 border-y border-gray-300">' +
+          '<div class="px-3.5 py-1.5 bg-gray-100/35 border-y border-gray-300 doc-print-subhdr">' +
             '<span class="font-bold uppercase tracking-wider text-gray-900">Current (' + escapeHtml(s.fiscalYear) + ')</span>' +
           '</div>' +
           '<div class="divide-y divide-gray-200">' +
-            '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-semibold text-gray-700">Amount Due</span>' +
               '<span class="font-mono font-bold text-gray-900 text-right">GMD ' + (Number(r.amount2026) || 0).toLocaleString() + '</span>' +
             '</div>' +
-            '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-semibold text-gray-700">Total Billed Assessment</span>' +
               '<span class="font-mono font-semibold text-gray-900 text-right">GMD ' + totalAssessed.toLocaleString() + '</span>' +
             '</div>' +
           '</div>' +
 
-          '<div class="px-3.5 py-1.5 bg-gray-100/75 border-y border-gray-300">' +
+          '<div class="px-3.5 py-1.5 bg-gray-100/35 border-y border-gray-300 doc-print-subhdr">' +
             '<span class="font-bold uppercase tracking-wider text-gray-900">Payment Settlement</span>' +
           '</div>' +
           '<div class="divide-y divide-gray-200">' +
-            '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-semibold text-gray-700">Receipt / GTR Number</span>' +
               '<span class="font-mono font-bold text-gray-900 text-right">GTR #' + escapeHtml(gtrNumber) + '</span>' +
             '</div>' +
-            '<div class="px-3.5 py-2 bg-gray-50/75 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 bg-gray-50/30 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-bold text-gray-900">Amount Paid</span>' +
               '<span class="font-mono font-bold text-emerald-800 text-right">GMD ' + paidAmount.toLocaleString() + '</span>' +
             '</div>' +
-            '<div class="px-3.5 py-2 flex items-center justify-between gap-4">' +
+            '<div class="px-3.5 py-2 flex items-center justify-between gap-4 doc-print-row">' +
               '<span class="font-bold text-gray-900">Remaining Balance Due</span>' +
               '<span class="font-mono font-bold ' + (remainingBalance > 0 ? 'text-amber-900' : 'text-gray-900') + ' text-right">' + (remainingBalance > 0 ? ('GMD ' + remainingBalance.toLocaleString()) : 'GMD 0 (Settled in Full)') + '</span>' +
             '</div>' +
           '</div>' +
 
-          '<div class="px-3.5 py-3 bg-gray-50/75 border-t-2 border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+          '<div class="px-3.5 py-3 bg-gray-50/30 border-t-2 border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 doc-print-total-band">' +
             '<div>' +
               '<span class="font-bold text-gray-900 uppercase tracking-wide block">Amount Paid (In Words):</span>' +
               '<span class="font-semibold italic text-gray-800 mt-0.5 block">' + escapeHtml(numberToWordsGambian(paidAmount)) + '</span>' +
             '</div>' +
-            '<div class="shrink-0 border-2 border-gray-900 bg-white px-4 py-2 text-right">' +
+            '<div class="shrink-0 border-2 border-gray-900 bg-white/75 px-4 py-2 text-right doc-print-amount-box">' +
               '<span class="block text-[10px] font-bold uppercase tracking-wider text-gray-500">Amount Paid</span>' +
-              '<span class="font-mono text-base font-black text-gray-900">GMD ' + paidAmount.toLocaleString() + '</span>' +
+              '<span class="font-mono text-base font-black text-gray-900 doc-print-amount-val">GMD ' + paidAmount.toLocaleString() + '</span>' +
             '</div>' +
           '</div>' +
         '</div>' +
 
-        '<div class="pt-1 space-y-2 text-xs text-gray-900">' +
+        '<div class="pt-1 space-y-2 text-xs text-gray-900 doc-print-notice">' +
           '<p class="leading-relaxed">' +
             'Official General Tax Receipt issued by Brikama Area Council Treasury upon receipt of valued property rates payment. Retain this receipt for council audit and verification.' +
           '</p>' +
-          '<p class="text-sm font-bold text-gray-950">' +
+          '<p class="text-sm font-bold text-gray-950 doc-print-due-date">' +
             'Date of Payment: ' + escapeHtml(paidDate) +
           '</p>' +
         '</div>' +
 
-        '<div class="flex justify-between items-end pt-4 border-t border-gray-300 text-xs">' +
+        '<div class="flex justify-between items-end pt-4 border-t border-gray-300 text-xs doc-print-footer">' +
           '<div>' +
             '<div class="stamp-watermark text-xs">OFFICIAL PAID &middot; BAC TREASURY</div>' +
-            '<p class="text-[10px] text-gray-500 mt-1">Local Government Act 2002 &middot; Computer Generated Official Receipt</p>' +
+            '<p id="receiptFooterVerificationText" class="text-[10px] text-gray-500 mt-1">Local Government Act 2002 &middot; Computer Generated Official Receipt</p>' +
           '</div>' +
           '<div class="text-right">' +
             '<div class="w-40 border-b border-gray-800 pb-1 mb-1 font-serif text-gray-800 italic">A. Sanyang</div>' +
@@ -3042,7 +3339,6 @@ function openReceipt(compoundId, optPaymentRes, rowNumber) {
     '</div>';
 
   openModal('receiptModal');
-  renderQrIntoContainer('receiptQR', qrPayload);
 }
 
 function renderQrIntoContainer(elementId, qrPayload) {

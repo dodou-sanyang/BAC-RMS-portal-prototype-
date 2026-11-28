@@ -90,6 +90,113 @@ export function formatCardinalHeading(deg: number): string {
   return `${dirs[idx]} ${Math.round(normalized)}°`;
 }
 
+export interface RouteProjection {
+  closestPoint: [number, number]; // [lat, lng]
+  segmentIndex: number;
+  distanceFromRouteMeters: number;
+  coveredCoordinates: [number, number][]; // [lat, lng][]
+  remainingCoordinates: [number, number][]; // [lat, lng][]
+}
+
+/**
+ * Projects a GPS point onto a GeoJSON LineString route to compute:
+ * - perpendicular distance off-route (in meters) for deviation/shortcut detection
+ * - coveredCoordinates [lat, lng][] behind the user (to render in light blue)
+ * - remainingCoordinates [lat, lng][] ahead of the user (to render in normal route color)
+ */
+export function projectPointOntoRoute(
+  point: LatLngPoint,
+  geometry: GeoJSON.LineString
+): RouteProjection | null {
+  const coords = geometry?.coordinates;
+  if (!Array.isArray(coords) || coords.length === 0) return null;
+
+  if (coords.length === 1) {
+    const only: [number, number] = [coords[0][1], coords[0][0]];
+    return {
+      closestPoint: only,
+      segmentIndex: 0,
+      distanceFromRouteMeters: haversineDistanceMeters(point, { lat: only[0], lng: only[1] }),
+      coveredCoordinates: [only],
+      remainingCoordinates: [only]
+    };
+  }
+
+  const cosLat = Math.max(0.1, Math.cos((point.lat * Math.PI) / 180));
+  const metersPerDegLat = 111320;
+  const metersPerDegLng = 111320 * cosLat;
+
+  let bestDist = Infinity;
+  let bestSegIdx = 0;
+  let bestClosest: [number, number] = [coords[0][1], coords[0][0]];
+
+  for (let i = 0; i < coords.length - 1; i++) {
+    const aLat = coords[i][1];
+    const aLng = coords[i][0];
+    const bLat = coords[i + 1][1];
+    const bLng = coords[i + 1][0];
+
+    const ax = (aLng - point.lng) * metersPerDegLng;
+    const ay = (aLat - point.lat) * metersPerDegLat;
+    const bx = (bLng - point.lng) * metersPerDegLng;
+    const by = (bLat - point.lat) * metersPerDegLat;
+
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+
+    let t = 0;
+    if (lenSq > 1e-9) {
+      t = (-(ax * dx + ay * dy)) / lenSq;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+    }
+
+    const projLat = aLat + t * (bLat - aLat);
+    const projLng = aLng + t * (bLng - aLng);
+    const dist = haversineDistanceMeters(point, { lat: projLat, lng: projLng });
+
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestSegIdx = i;
+      bestClosest = [projLat, projLng];
+    }
+  }
+
+  const coveredCoordinates: [number, number][] = [];
+  for (let i = 0; i <= bestSegIdx; i++) {
+    coveredCoordinates.push([coords[i][1], coords[i][0]]);
+  }
+  const lastCovered = coveredCoordinates[coveredCoordinates.length - 1];
+  if (
+    !lastCovered ||
+    Math.abs(lastCovered[0] - bestClosest[0]) > 1e-7 ||
+    Math.abs(lastCovered[1] - bestClosest[1]) > 1e-7
+  ) {
+    coveredCoordinates.push(bestClosest);
+  }
+
+  const remainingCoordinates: [number, number][] = [bestClosest];
+  for (let i = bestSegIdx + 1; i < coords.length; i++) {
+    const pt: [number, number] = [coords[i][1], coords[i][0]];
+    const prev = remainingCoordinates[remainingCoordinates.length - 1];
+    if (
+      Math.abs(prev[0] - pt[0]) > 1e-7 ||
+      Math.abs(prev[1] - pt[1]) > 1e-7
+    ) {
+      remainingCoordinates.push(pt);
+    }
+  }
+
+  return {
+    closestPoint: bestClosest,
+    segmentIndex: bestSegIdx,
+    distanceFromRouteMeters: bestDist,
+    coveredCoordinates,
+    remainingCoordinates
+  };
+}
+
 function resolveManeuverKind(type?: string, modifier?: string): ManeuverKind {
   if (type === 'arrive') return 'arrive';
   if (type === 'depart') return 'depart';

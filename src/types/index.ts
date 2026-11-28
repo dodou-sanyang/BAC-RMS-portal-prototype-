@@ -127,7 +127,7 @@ export type AssistantQuickActionType =
 export interface AssistantQuickAction {
   type: AssistantQuickActionType;
   label: string;
-  tab?: 'analytics' | 'ledger' | 'settings';
+  tab?: 'analytics' | 'ledger' | 'map' | 'settings';
   zone?: string;
   statusFilter?: 'ALL' | 'PENDING' | 'PARTIAL' | 'PAID' | 'ARREARS';
   search?: string;

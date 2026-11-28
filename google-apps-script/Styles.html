@@ -145,7 +145,7 @@
     font-weight: 600;
   }
 
-  /* Zone Switcher Buttons */
+  /* Zone / Primary Nav Switcher Buttons */
   .zone-tab-btn {
     padding: 6px 12px;
     font-size: 12px;
@@ -154,9 +154,15 @@
     border: none;
     cursor: pointer;
     white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     transition: all 0.15s ease;
     color: #d1d5db;
     background: transparent;
+  }
+  .zone-tab-btn svg {
+    color: #d4af37;
   }
   .zone-tab-btn:hover {
     color: #ffffff;
@@ -167,6 +173,9 @@
     color: #111827;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
     font-weight: 700;
+  }
+  .zone-tab-btn.active svg {
+    color: #374151;
   }
 
   /* Custom Council Buttons */
@@ -316,13 +325,14 @@
   }
 
   .official-invoice-watermark img {
-    opacity: 0.11 !important;
+    opacity: 0.17 !important;
+    mix-blend-mode: multiply;
   }
 
   /* PRINT MEDIA OPTIMIZATION */
   @page {
-    size: A4;
-    margin: 10mm;
+    size: A4 portrait;
+    margin: 6mm 8mm;
   }
 
   @media print {
@@ -366,9 +376,11 @@
     }
     .official-document {
       box-shadow: none !important;
-      border: 2px solid #1f2937 !important;
-      padding: 20px !important;
+      border: 1.5px solid #1f2937 !important;
+      padding: 12px 14px !important;
+      overflow: hidden !important;
       page-break-inside: avoid;
+      break-inside: avoid;
       background: #ffffff !important;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
@@ -377,12 +389,96 @@
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
-    .official-invoice-watermark,
+    .official-invoice-watermark {
+      opacity: 1 !important;
+    }
     .official-invoice-watermark img,
     .print-watermark {
-      opacity: 0.12 !important;
+      opacity: 0.18 !important;
+      mix-blend-mode: multiply !important;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
+    }
+    .doc-print-compact > :not([hidden]) ~ :not([hidden]) {
+      margin-top: 7px !important;
+    }
+    .doc-print-header {
+      padding-bottom: 6px !important;
+      gap: 10px !important;
+    }
+    .doc-print-crest,
+    .doc-print-qr {
+      width: 56px !important;
+      height: 56px !important;
+    }
+    .doc-print-council {
+      font-size: 14px !important;
+      line-height: 1.2 !important;
+    }
+    .doc-print-grid-col {
+      padding: 7px 10px !important;
+      font-size: 10.5px !important;
+      line-height: 1.25 !important;
+    }
+    .doc-print-grid-col > :not([hidden]) ~ :not([hidden]) {
+      margin-top: 3px !important;
+    }
+    .doc-print-title-block {
+      padding-top: 1px !important;
+      padding-bottom: 1px !important;
+    }
+    .doc-print-title {
+      font-size: 16px !important;
+      line-height: 1.15 !important;
+    }
+    .doc-print-subtitle {
+      font-size: 11px !important;
+      margin-top: 3px !important;
+    }
+    .doc-print-subhdr {
+      padding: 3.5px 10px !important;
+      font-size: 10px !important;
+    }
+    .doc-print-row {
+      padding: 3.5px 10px !important;
+      font-size: 10.5px !important;
+      line-height: 1.25 !important;
+    }
+    .doc-print-total-band {
+      padding: 6px 10px !important;
+      gap: 8px !important;
+    }
+    .doc-print-amount-box {
+      padding: 4px 10px !important;
+    }
+    .doc-print-amount-val {
+      font-size: 13px !important;
+    }
+    .doc-print-notice {
+      font-size: 10px !important;
+      line-height: 1.3 !important;
+    }
+    .doc-print-notice > :not([hidden]) ~ :not([hidden]) {
+      margin-top: 3px !important;
+    }
+    .doc-print-due-date {
+      font-size: 11.5px !important;
+    }
+    .doc-print-channels > :not([hidden]) ~ :not([hidden]) {
+      margin-top: 5px !important;
+    }
+    .doc-print-channels-grid {
+      gap: 8px !important;
+    }
+    .doc-print-channel-box,
+    .doc-print-link-box {
+      padding: 5px 8px !important;
+      font-size: 9.5px !important;
+      line-height: 1.28 !important;
+    }
+    .doc-print-footer {
+      padding-top: 8px !important;
+      font-size: 10px !important;
     }
     .batch-print-scroll-body {
       overflow: visible !important;
@@ -394,9 +490,9 @@
       box-shadow: none !important;
       border: 1.5px solid #1f2937 !important;
       margin: 0 !important;
-      padding: 16px !important;
+      padding: 12px 14px !important;
       width: 100% !important;
-      overflow: visible !important;
+      overflow: hidden !important;
       page-break-inside: avoid;
       break-inside: avoid;
       page-break-after: always;

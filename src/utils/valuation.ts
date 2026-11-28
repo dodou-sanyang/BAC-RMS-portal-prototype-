@@ -198,3 +198,52 @@ export function getPropertyStatutoryValuation(
     annualChargeDisplay: formatGMD(fallbackAmt)
   };
 }
+
+export const DEFAULT_VERIFICATION_PORTAL_URL = 'https://verify.bac.gm';
+
+export function computeReceiptVerificationToken(params: {
+  gtrNumber: string;
+  compoundId: string;
+  zone: string;
+  amountPaid: number;
+  paidDate: string;
+}): string {
+  const seed = `${params.gtrNumber}|${params.compoundId}|${params.zone}|${Math.round(Number(params.amountPaid) || 0)}|${params.paidDate}`;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  const hex = (hash >>> 0).toString(16).toUpperCase().padStart(8, '0');
+  return `BAC-${hex}`;
+}
+
+export function buildReceiptVerificationUrl(params: {
+  baseUrl?: string;
+  gtrNumber: string;
+  compoundId: string;
+  zone: string;
+  amountPaid: number;
+  paidDate: string;
+}): { fullUrl: string; shortUrl: string; displayShort: string; token: string } {
+  const cleanBase =
+    (params.baseUrl || DEFAULT_VERIFICATION_PORTAL_URL).trim().replace(/\/+$/, '') ||
+    DEFAULT_VERIFICATION_PORTAL_URL;
+  const safeGtr = encodeURIComponent(params.gtrNumber || '000053265');
+  const token = computeReceiptVerificationToken(params);
+  const shortUrl = `${cleanBase}/receipt/${safeGtr}`;
+  const displayShort = shortUrl.replace(/^https?:\/\//i, '');
+  const query =
+    `compound=${encodeURIComponent(params.compoundId || 'UNASSIGNED')}` +
+    `&zone=${encodeURIComponent(params.zone || '')}` +
+    `&amount=${Math.round(Number(params.amountPaid) || 0)}` +
+    `&date=${encodeURIComponent(params.paidDate || '')}` +
+    `&token=${encodeURIComponent(token)}`;
+  return {
+    fullUrl: `${shortUrl}?${query}`,
+    shortUrl,
+    displayShort,
+    token
+  };
+}
+

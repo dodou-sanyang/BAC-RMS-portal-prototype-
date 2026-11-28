@@ -47,6 +47,11 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   }
 
   const statusLower = String(property.status || 'Pending').trim().toLowerCase();
+  const isPaidInFull = statusLower === 'paid' || isSettled;
+  const invoiceDateStr = String(property.invoiceDate || '').trim();
+  const isInvoiced = Boolean(
+    invoiceDateStr && invoiceDateStr !== '-' && invoiceDateStr !== '—'
+  );
   const statusDisplay =
     statusLower === 'paid' ? 'Paid' : statusLower === 'partial' ? 'Partial' : 'Pending';
 
@@ -156,8 +161,14 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                   </div>
                 )}
                 <div className="flex justify-between gap-3 pt-1.5 border-t border-slate-200/80">
-                  <span className="text-slate-500">Invoice Date</span>
-                  <span className="font-mono text-slate-800">{property.invoiceDate || '—'}</span>
+                  <span className="text-slate-500">Invoice Status</span>
+                  <span
+                    className={`font-mono ${
+                      isInvoiced ? 'font-bold text-emerald-800' : 'text-slate-400'
+                    }`}
+                  >
+                    {isInvoiced ? `Invoiced · ${invoiceDateStr}` : 'Not invoiced'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -260,29 +271,43 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            {!isSettled && (
+            <button
+              type="button"
+              disabled={isPaidInFull}
+              onClick={() => {
+                if (isPaidInFull) return;
+                onClose();
+                onOpenDemandNote(property);
+              }}
+              title={
+                isPaidInFull
+                  ? 'Paid in full — invoicing disabled'
+                  : isInvoiced
+                  ? 'Re-issue Demand Note (Invoice)'
+                  : 'Generate official Demand Note (Invoice)'
+              }
+              className={`px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                isPaidInFull
+                  ? 'text-slate-400 bg-slate-100 border-slate-200 opacity-55 cursor-not-allowed'
+                  : 'text-slate-700 bg-white hover:bg-slate-100 border-slate-300 cursor-pointer'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Invoice</span>
+            </button>
+
+            {!isPaidInFull && (
               <button
                 onClick={() => {
                   onClose();
                   onOpenPayment(property);
                 }}
-                className="px-3.5 py-2 text-xs font-semibold text-white bg-[#374151] hover:bg-[#4b5563] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 text-xs font-semibold text-white bg-[#374151] hover:bg-[#4b5563] rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <CreditCard className="w-3.5 h-3.5" />
                 <span>Pay</span>
               </button>
             )}
-
-            <button
-              onClick={() => {
-                onClose();
-                onOpenDemandNote(property);
-              }}
-              className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Invoice</span>
-            </button>
 
             {property.amountPaid > 0 && (
               <button
@@ -290,7 +315,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                   onClose();
                   onOpenReceipt(property);
                 }}
-                className="px-3.5 py-2 text-xs font-bold text-slate-900 bg-[#d4af37] hover:bg-[#b89628] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 text-xs font-bold text-slate-900 bg-[#d4af37] hover:bg-[#b89628] rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Receipt className="w-3.5 h-3.5" />
                 <span>Receipt</span>

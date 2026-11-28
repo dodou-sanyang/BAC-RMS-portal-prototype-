@@ -1799,6 +1799,31 @@ function buildInvoicePaymentUrlServer_(settings, invoiceRef, compoundId, zone, a
   };
 }
 
+function buildReceiptVerificationUrlServer_(gtrNumber, compoundId, zone, amountPaid, paidDate) {
+  var seed = String(gtrNumber || '') + '|' + String(compoundId || '') + '|' + String(zone || '') + '|' + Math.round(Number(amountPaid) || 0) + '|' + String(paidDate || '');
+  var hash = 0x811c9dc5;
+  for (var i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul ? Math.imul(hash, 0x01000193) : (((hash * 0x01000193) | 0));
+  }
+  var hex = (hash >>> 0).toString(16).toUpperCase();
+  while (hex.length < 8) hex = '0' + hex;
+  var token = 'BAC-' + hex;
+  var safeGtr = encodeURIComponent(gtrNumber || '000053265');
+  var shortUrl = 'https://verify.bac.gm/receipt/' + safeGtr;
+  var query = 'compound=' + encodeURIComponent(compoundId || 'UNASSIGNED') +
+    '&zone=' + encodeURIComponent(zone || '') +
+    '&amount=' + Math.round(Number(amountPaid) || 0) +
+    '&date=' + encodeURIComponent(paidDate || '') +
+    '&token=' + encodeURIComponent(token);
+  return {
+    fullUrl: shortUrl + '?' + query,
+    shortUrl: shortUrl,
+    displayShort: 'verify.bac.gm/receipt/' + safeGtr,
+    token: token
+  };
+}
+
 /**
  * Shared builder for official BAC Demand Note & GTR Receipt PDF blobs (no DriveApp dependency).
  */
@@ -1859,9 +1884,10 @@ function buildDocumentPdfContext_(request) {
   var fiscalYr = String(settings.fiscalYear || '2026');
   var invoiceNum = 'DN-BAC-' + resolvedId + '-' + fiscalYr;
   var payLinks = buildInvoicePaymentUrlServer_(settings, invoiceNum, resolvedId, actualZone, netDue, fiscalYr);
+  var verifyLinks = buildReceiptVerificationUrlServer_(gtrNum, resolvedId, actualZone, paidAmt, paidDateStr);
 
   var qrPayload = docType === 'receipt'
-    ? ('BAC|GTR|' + gtrNum + '|' + resolvedId + '|' + actualZone + '|GMD ' + paidAmt + '|' + paidDateStr)
+    ? verifyLinks.fullUrl
     : payLinks.fullUrl;
   var qrCaption = docType === 'receipt' ? 'Scan to Verify' : 'Scan to Pay';
 
@@ -1882,40 +1908,41 @@ function buildDocumentPdfContext_(request) {
   var arrDurationLabel = record.arrearsDuration || (Number(record.arrearsAmount) > 0 ? 'Prior Years' : 'None');
 
   var sharedDocCss =
-    'body{font-family:Helvetica,Arial,sans-serif;color:#0f172a;margin:14px;font-size:10.5px;}' +
-    '.doc{border:1.5px solid #1e293b;padding:18px;position:relative;overflow:hidden;background:#ffffff;}' +
-    '.wm-layer{position:absolute;top:210px;left:50%;margin-left:-140px;width:280px;height:280px;opacity:0.10;z-index:0;}' +
+    '@page{size:A4 portrait;margin:6mm 8mm;}' +
+    'body{font-family:Helvetica,Arial,sans-serif;color:#0f172a;margin:8px;font-size:9.5px;}' +
+    '.doc{border:1.5px solid #1e293b;padding:12px 14px;position:relative;overflow:hidden;background:#ffffff;}' +
+    '.wm-layer{position:absolute;top:155px;left:50%;margin-left:-190px;width:380px;height:380px;opacity:0.16;z-index:0;}' +
     '.doc-fg{position:relative;z-index:2;}' +
-    '.hdr{width:100%;border-collapse:collapse;border-bottom:2px solid #1e293b;margin-bottom:10px;}' +
-    '.hdr td{vertical-align:top;padding-bottom:8px;}' +
-    '.crest{width:66px;height:66px;border-radius:33px;border:2px solid #d4af37;background:#ffffff;padding:2px;box-sizing:border-box;overflow:hidden;}' +
-    '.box{width:100%;border-collapse:collapse;border:1px solid #1e293b;margin-bottom:10px;background:transparent;}' +
-    '.box td{width:50%;vertical-align:top;padding:7px 9px;}' +
+    '.hdr{width:100%;border-collapse:collapse;border-bottom:2px solid #1e293b;margin-bottom:7px;}' +
+    '.hdr td{vertical-align:top;padding-bottom:6px;}' +
+    '.crest{width:58px;height:58px;border-radius:29px;border:2px solid #d4af37;background:#ffffff;padding:2px;box-sizing:border-box;overflow:hidden;}' +
+    '.box{width:100%;border-collapse:collapse;border:1px solid #1e293b;margin-bottom:7px;background:transparent;}' +
+    '.box td{width:50%;vertical-align:top;padding:5px 8px;}' +
     '.kv{width:100%;border-collapse:collapse;}' +
-    '.kv td{padding:2.5px 0;border-bottom:1px dotted #cbd5e1;width:auto;}' +
+    '.kv td{padding:2px 0;border-bottom:1px dotted #cbd5e1;width:auto;}' +
     '.kv tr:last-child td{border-bottom:none;}' +
     '.kv-r{text-align:right;font-weight:700;}' +
-    '.sec{border:1px solid #1e293b;margin-bottom:10px;background:transparent;}' +
-    '.sec-hdr{background:rgba(241,245,249,0.78);border-bottom:1px solid #1e293b;padding:5px 9px;font-weight:bold;text-transform:uppercase;font-size:9.5px;letter-spacing:0.6px;}' +
-    '.sub-hdr{background:rgba(241,245,249,0.78);border-top:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;padding:4px 9px;font-weight:bold;text-transform:uppercase;font-size:9.5px;}' +
+    '.sec{border:1px solid #1e293b;margin-bottom:7px;background:transparent;}' +
+    '.sec-hdr{background:rgba(241,245,249,0.40);border-bottom:1px solid #1e293b;padding:3.5px 8px;font-weight:bold;text-transform:uppercase;font-size:9px;letter-spacing:0.6px;}' +
+    '.sub-hdr{background:rgba(241,245,249,0.40);border-top:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;padding:3.5px 8px;font-weight:bold;text-transform:uppercase;font-size:9px;}' +
     '.row-tbl{width:100%;border-collapse:collapse;background:transparent;}' +
-    '.row-tbl td{padding:5px 9px;border-bottom:1px solid #e2e8f0;}' +
+    '.row-tbl td{padding:3.5px 8px;border-bottom:1px solid #e2e8f0;}' +
     '.row-tbl tr:last-child td{border-bottom:none;}' +
     '.val-r{text-align:right;font-family:monospace;font-weight:700;}';
 
-  var watermarkHtml = '<div class="wm-layer"><img src="' + BAC_LOGO_DATA_URI + '" alt="" style="width:280px;height:280px;object-fit:contain;" /></div>';
+  var watermarkHtml = '<div class="wm-layer"><img src="' + BAC_LOGO_DATA_URI + '" alt="" style="width:380px;height:380px;object-fit:contain;" /></div>';
 
   var headerHtml =
     '<table class="hdr"><tr>' +
-    '<td style="width:74px;"><div class="crest"><img src="' + BAC_LOGO_DATA_URI + '" alt="BAC Logo" style="width:100%;height:100%;object-fit:contain;border-radius:30px;display:block;" /></div></td>' +
-    '<td style="text-align:center;padding:0 10px 8px;">' +
-    '<div style="font-size:14.5px;font-weight:900;letter-spacing:0.5px;">BRIKAMA AREA COUNCIL &ndash; WEST COAST REGION</div>' +
-    '<div style="font-size:9.5px;font-weight:700;margin-top:2px;">' + escapePdfHtml_(addressStr) + '</div>' +
-    '<div style="font-size:9.5px;font-weight:700;">WEST AFRICA, ' + escapePdfHtml_(poBoxStr) + '</div>' +
-    '<div style="font-size:9.5px;font-weight:700;margin-top:2px;">TELEPHONE: ' + escapePdfHtml_(phoneStr) + '</div>' +
-    '<div style="font-size:9.5px;"><strong>EMAIL:</strong> ' + escapePdfHtml_(emailStr) + '</div>' +
+    '<td style="width:66px;"><div class="crest"><img src="' + BAC_LOGO_DATA_URI + '" alt="BAC Logo" style="width:100%;height:100%;object-fit:contain;border-radius:26px;display:block;" /></div></td>' +
+    '<td style="text-align:center;padding:0 8px 6px;">' +
+    '<div style="font-size:13.5px;font-weight:900;letter-spacing:0.5px;">BRIKAMA AREA COUNCIL &ndash; WEST COAST REGION</div>' +
+    '<div style="font-size:9px;font-weight:700;margin-top:1.5px;">' + escapePdfHtml_(addressStr) + '</div>' +
+    '<div style="font-size:9px;font-weight:700;">WEST AFRICA, ' + escapePdfHtml_(poBoxStr) + '</div>' +
+    '<div style="font-size:9px;font-weight:700;margin-top:1.5px;">TELEPHONE: ' + escapePdfHtml_(phoneStr) + '</div>' +
+    '<div style="font-size:9px;"><strong>EMAIL:</strong> ' + escapePdfHtml_(emailStr) + '</div>' +
     '</td>' +
-    '<td style="width:82px;text-align:right;">' + qrBlockHtml + '</td>' +
+    '<td style="width:76px;text-align:right;">' + qrBlockHtml + '</td>' +
     '</tr></table>';
 
   var valuationSectionHtml =
@@ -1927,7 +1954,7 @@ function buildDocumentPdfContext_(request) {
       ? ('<tr><td>Minimum Ratable Valuation</td><td class="val-r">' + escapePdfHtml_(valInfo.minimumValuationDisplay) + '</td></tr>' +
          '<tr><td>Statutory Rate Charged</td><td class="val-r">' + escapePdfHtml_(valInfo.rateChargedDisplay) + '</td></tr>')
       : ('<tr><td>Valuation Basis</td><td class="val-r">' + escapePdfHtml_(valInfo.minimumValuationDisplay) + '</td></tr>')) +
-    '<tr style="background:rgba(248,250,252,0.78);"><td><strong>Annual Valuation Charge</strong></td><td class="val-r"><strong>' + escapePdfHtml_(valInfo.formulaDisplay) + '</strong></td></tr>' +
+    '<tr style="background:rgba(248,250,252,0.35);"><td><strong>Annual Valuation Charge</strong></td><td class="val-r"><strong>' + escapePdfHtml_(valInfo.formulaDisplay) + '</strong></td></tr>' +
     '</table></div>';
 
   var html = '';
@@ -1937,11 +1964,11 @@ function buildDocumentPdfContext_(request) {
     var mobileList = Array.isArray(settings.mobileMoney) && settings.mobileMoney.length > 0 ? settings.mobileMoney : DEFAULT_SETTINGS.mobileMoney;
     var bankHtml = '';
     for (var b = 0; b < bankList.length; b++) {
-      bankHtml += '<div style="margin-bottom:2px;"><strong>' + escapePdfHtml_(bankList[b].bank || '') + ':</strong> ' + escapePdfHtml_(bankList[b].accountNo || '') + '</div>';
+      bankHtml += '<div style="margin-bottom:1.5px;"><strong>' + escapePdfHtml_(bankList[b].bank || '') + ':</strong> ' + escapePdfHtml_(bankList[b].accountNo || '') + '</div>';
     }
     var mobHtml = '';
     for (var m = 0; m < mobileList.length; m++) {
-      mobHtml += '<div style="margin-bottom:2px;"><strong>' + escapePdfHtml_(mobileList[m].provider || '') + ':</strong> ' + escapePdfHtml_(mobileList[m].code || '') + '</div>';
+      mobHtml += '<div style="margin-bottom:1.5px;"><strong>' + escapePdfHtml_(mobileList[m].provider || '') + ':</strong> ' + escapePdfHtml_(mobileList[m].code || '') + '</div>';
     }
 
     html = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + sharedDocCss + '</style></head><body><div class="doc">' +
@@ -1962,9 +1989,9 @@ function buildDocumentPdfContext_(request) {
       '<tr><td><strong>Date:</strong></td><td class="kv-r" style="font-family:monospace;">' + escapePdfHtml_(record.invoiceDate || formatBanjulDate_(now)) + '</td></tr>' +
       '</table></td>' +
       '</tr></table>' +
-      '<div style="text-align:center;margin:6px 0 10px;">' +
-      '<div style="font-size:15px;font-weight:900;letter-spacing:2px;text-decoration:underline;">INVOICE</div>' +
-      '<div style="font-size:10.5px;font-weight:700;margin-top:3px;">VALUED PROPERTY RATES FEE FOR THE YEAR ' + escapePdfHtml_(fiscalYr) + '</div>' +
+      '<div style="text-align:center;margin:4px 0 7px;">' +
+      '<div style="font-size:14px;font-weight:900;letter-spacing:2px;text-decoration:underline;">INVOICE</div>' +
+      '<div style="font-size:9.5px;font-weight:700;margin-top:2px;">VALUED PROPERTY RATES FEE FOR THE YEAR ' + escapePdfHtml_(fiscalYr) + '</div>' +
       '</div>' +
       valuationSectionHtml +
       '<div class="sec">' +
@@ -1981,25 +2008,25 @@ function buildDocumentPdfContext_(request) {
            '<tr><td>Less Amount Paid (GTR #' + escapePdfHtml_(gtrNum) + ')</td><td class="val-r">- ' + escapePdfHtml_(formatGmdPdf_(paidAmt)) + '</td></tr>')
         : '') +
       '</table>' +
-      '<table style="width:100%;border-collapse:collapse;background:rgba(248,250,252,0.78);border-top:2px solid #1e293b;"><tr>' +
-      '<td style="padding:7px 9px;"><strong>TOTAL AMOUNT DUE (IN WORDS):</strong><br/><em>' + escapePdfHtml_(numberToWordsGmdServer_(netDue)) + '</em></td>' +
-      '<td style="padding:7px 9px;text-align:right;width:160px;"><div style="border:2px solid #0f172a;background:#ffffff;padding:5px 9px;display:inline-block;">' +
-      '<div style="font-size:8.5px;font-weight:bold;color:#64748b;">TOTAL AMOUNT DUE</div>' +
-      '<div style="font-size:13.5px;font-weight:900;font-family:monospace;">' + escapePdfHtml_(formatGmdPdf_(netDue)) + '</div>' +
+      '<table style="width:100%;border-collapse:collapse;background:rgba(248,250,252,0.35);border-top:2px solid #1e293b;"><tr>' +
+      '<td style="padding:5px 8px;"><strong>TOTAL AMOUNT DUE (IN WORDS):</strong><br/><em>' + escapePdfHtml_(numberToWordsGmdServer_(netDue)) + '</em></td>' +
+      '<td style="padding:5px 8px;text-align:right;width:155px;"><div style="border:2px solid #0f172a;background:rgba(255,255,255,0.82);padding:4px 8px;display:inline-block;">' +
+      '<div style="font-size:8px;font-weight:bold;color:#64748b;">TOTAL AMOUNT DUE</div>' +
+      '<div style="font-size:12.5px;font-weight:900;font-family:monospace;">' + escapePdfHtml_(formatGmdPdf_(netDue)) + '</div>' +
       '</div></td></tr></table>' +
       '</div>' +
-      '<p style="line-height:1.45;margin:0 0 4px;">Payment should be made within 21 days of the day of receiving this invoice. Failure to pay on the due date may result in <strong>LEGAL</strong> action being taken against you.</p>' +
-      '<p style="font-size:11.5px;font-weight:900;margin:0 0 9px;">Due Date: ' + escapePdfHtml_(dueStr) + '</p>' +
-      '<table style="width:100%;border-collapse:collapse;margin-bottom:7px;"><tr>' +
-      '<td style="width:50%;vertical-align:top;padding:6px;border:1px solid #cbd5e1;font-size:9px;"><strong style="display:block;margin-bottom:2px;">COUNCIL BANK ACCOUNTS</strong>' + bankHtml + '</td>' +
-      '<td style="width:50%;vertical-align:top;padding:6px;border:1px solid #cbd5e1;font-size:9px;"><strong style="display:block;margin-bottom:2px;">MOBILE MONEY PAYMENT</strong>' + mobHtml + '<div style="margin-top:2px;">Reference: <strong>' + escapePdfHtml_(resolvedId) + '</strong></div></td>' +
+      '<p style="line-height:1.35;margin:0 0 3px;">Payment should be made within 21 days of the day of receiving this invoice. Failure to pay on the due date may result in <strong>LEGAL</strong> action being taken against you.</p>' +
+      '<p style="font-size:10.5px;font-weight:900;margin:0 0 6px;">Due Date: ' + escapePdfHtml_(dueStr) + '</p>' +
+      '<table style="width:100%;border-collapse:collapse;margin-bottom:5px;"><tr>' +
+      '<td style="width:50%;vertical-align:top;padding:4.5px 6px;border:1px solid #cbd5e1;font-size:8.5px;"><strong style="display:block;margin-bottom:1.5px;">COUNCIL BANK ACCOUNTS</strong>' + bankHtml + '</td>' +
+      '<td style="width:50%;vertical-align:top;padding:4.5px 6px;border:1px solid #cbd5e1;font-size:8.5px;"><strong style="display:block;margin-bottom:1.5px;">MOBILE MONEY PAYMENT</strong>' + mobHtml + '<div style="margin-top:1.5px;">Reference: <strong>' + escapePdfHtml_(resolvedId) + '</strong></div></td>' +
       '</tr></table>' +
-      '<div style="border:1px solid #cbd5e1;background:rgba(248,250,252,0.78);padding:6px 8px;margin-bottom:10px;font-size:9px;">' +
-      '<div style="font-weight:bold;text-transform:uppercase;color:#0f172a;margin-bottom:2px;">ONLINE PAYMENT LINK (CLICK OR TYPE TO PAY):</div>' +
+      '<div style="border:1px solid #cbd5e1;background:rgba(248,250,252,0.35);padding:4.5px 7px;margin-bottom:6px;font-size:8.5px;">' +
+      '<div style="font-weight:bold;text-transform:uppercase;color:#0f172a;margin-bottom:1.5px;">ONLINE PAYMENT LINK (CLICK OR TYPE TO PAY):</div>' +
       '<a href="' + escapePdfHtml_(payLinks.fullUrl) + '" style="color:#1d4ed8;font-family:monospace;font-weight:bold;text-decoration:underline;word-break:break-all;">' + escapePdfHtml_(payLinks.fullUrl) + '</a>' +
       '</div>' +
-      '<table style="width:100%;border-top:1px solid #cbd5e1;padding-top:8px;font-size:9.5px;"><tr>' +
-      '<td><div style="border:1.5px dashed #334155;padding:3px 7px;display:inline-block;font-weight:bold;">OFFICIAL INVOICE &middot; BAC REVENUE</div><br/><span style="color:#64748b;font-size:8.5px;">Audit UUID: ' + escapePdfHtml_(docUuid) + ' &middot; ' + escapePdfHtml_(generatedAt) + '</span></td>' +
+      '<table style="width:100%;border-top:1px solid #cbd5e1;padding-top:5px;font-size:9px;"><tr>' +
+      '<td><div style="border:1.5px dashed #334155;padding:2.5px 6px;display:inline-block;font-weight:bold;">OFFICIAL INVOICE &middot; BAC REVENUE</div><br/><span style="color:#64748b;font-size:8px;">Audit UUID: ' + escapePdfHtml_(docUuid) + ' &middot; ' + escapePdfHtml_(generatedAt) + '</span></td>' +
       '<td style="text-align:right;"><strong>Director of Finance &amp; Revenue</strong><br/><span style="color:#64748b;">For: Chief Executive Officer, Brikama Area Council</span></td>' +
       '</tr></table>' +
       '</div></div></body></html>';
@@ -2022,9 +2049,9 @@ function buildDocumentPdfContext_(request) {
       '<tr><td><strong>Date:</strong></td><td class="kv-r" style="font-family:monospace;">' + escapePdfHtml_(paidDateStr) + '</td></tr>' +
       '</table></td>' +
       '</tr></table>' +
-      '<div style="text-align:center;margin:6px 0 10px;">' +
-      '<div style="font-size:15px;font-weight:900;letter-spacing:2px;text-decoration:underline;">OFFICIAL RECEIPT</div>' +
-      '<div style="font-size:10.5px;font-weight:700;margin-top:3px;">VALUED PROPERTY RATES PAYMENT FOR THE YEAR ' + escapePdfHtml_(fiscalYr) + '</div>' +
+      '<div style="text-align:center;margin:4px 0 7px;">' +
+      '<div style="font-size:14px;font-weight:900;letter-spacing:2px;text-decoration:underline;">OFFICIAL RECEIPT</div>' +
+      '<div style="font-size:9.5px;font-weight:700;margin-top:2px;">VALUED PROPERTY RATES PAYMENT FOR THE YEAR ' + escapePdfHtml_(fiscalYr) + '</div>' +
       '</div>' +
       valuationSectionHtml +
       '<div class="sec">' +
@@ -2041,20 +2068,20 @@ function buildDocumentPdfContext_(request) {
       '<div class="sub-hdr">Payment Settlement</div>' +
       '<table class="row-tbl">' +
       '<tr><td>Receipt / GTR Number</td><td class="val-r">GTR #' + escapePdfHtml_(gtrNum) + '</td></tr>' +
-      '<tr style="background:rgba(248,250,252,0.78);"><td><strong>Amount Paid</strong></td><td class="val-r"><strong>' + escapePdfHtml_(formatGmdPdf_(paidAmt)) + '</strong></td></tr>' +
+      '<tr style="background:rgba(248,250,252,0.35);"><td><strong>Amount Paid</strong></td><td class="val-r"><strong>' + escapePdfHtml_(formatGmdPdf_(paidAmt)) + '</strong></td></tr>' +
       '<tr><td><strong>Remaining Balance Due</strong></td><td class="val-r"><strong>' + (remainingBal > 0 ? escapePdfHtml_(formatGmdPdf_(remainingBal)) : 'GMD 0 (Settled in Full)') + '</strong></td></tr>' +
       '</table>' +
-      '<table style="width:100%;border-collapse:collapse;background:rgba(248,250,252,0.78);border-top:2px solid #1e293b;"><tr>' +
-      '<td style="padding:7px 9px;"><strong>AMOUNT PAID (IN WORDS):</strong><br/><em>' + escapePdfHtml_(numberToWordsGmdServer_(paidAmt)) + '</em></td>' +
-      '<td style="padding:7px 9px;text-align:right;width:160px;"><div style="border:2px solid #0f172a;background:#ffffff;padding:5px 9px;display:inline-block;">' +
-      '<div style="font-size:8.5px;font-weight:bold;color:#64748b;">AMOUNT PAID</div>' +
-      '<div style="font-size:13.5px;font-weight:900;font-family:monospace;">' + escapePdfHtml_(formatGmdPdf_(paidAmt)) + '</div>' +
+      '<table style="width:100%;border-collapse:collapse;background:rgba(248,250,252,0.35);border-top:2px solid #1e293b;"><tr>' +
+      '<td style="padding:5px 8px;"><strong>AMOUNT PAID (IN WORDS):</strong><br/><em>' + escapePdfHtml_(numberToWordsGmdServer_(paidAmt)) + '</em></td>' +
+      '<td style="padding:5px 8px;text-align:right;width:155px;"><div style="border:2px solid #0f172a;background:rgba(255,255,255,0.82);padding:4px 8px;display:inline-block;">' +
+      '<div style="font-size:8px;font-weight:bold;color:#64748b;">AMOUNT PAID</div>' +
+      '<div style="font-size:12.5px;font-weight:900;font-family:monospace;">' + escapePdfHtml_(formatGmdPdf_(paidAmt)) + '</div>' +
       '</div></td></tr></table>' +
       '</div>' +
-      '<p style="line-height:1.45;margin:0 0 5px;">Official General Tax Receipt issued by Brikama Area Council Treasury upon receipt of property rates payment. Retain this receipt for council audit and verification.</p>' +
-      '<p style="font-size:11.5px;font-weight:900;margin:0 0 12px;">Date of Payment: ' + escapePdfHtml_(paidDateStr) + '</p>' +
-      '<table style="width:100%;border-top:1px solid #cbd5e1;padding-top:8px;font-size:9.5px;"><tr>' +
-      '<td><div style="border:1.5px dashed #334155;padding:3px 7px;display:inline-block;font-weight:bold;">OFFICIAL PAID &middot; BAC TREASURY</div><br/><span style="color:#64748b;font-size:8.5px;">Audit UUID: ' + escapePdfHtml_(docUuid) + ' &middot; ' + escapePdfHtml_(generatedAt) + '</span></td>' +
+      '<p style="line-height:1.35;margin:0 0 3px;">Official General Tax Receipt issued by Brikama Area Council Treasury upon receipt of property rates payment. Retain this receipt for council audit and verification.</p>' +
+      '<p style="font-size:10.5px;font-weight:900;margin:0 0 7px;">Date of Payment: ' + escapePdfHtml_(paidDateStr) + '</p>' +
+      '<table style="width:100%;border-top:1px solid #cbd5e1;padding-top:5px;font-size:9px;"><tr>' +
+      '<td><div style="border:1.5px dashed #334155;padding:2.5px 6px;display:inline-block;font-weight:bold;">OFFICIAL PAID &middot; BAC TREASURY</div><br/><span style="color:#64748b;font-size:8px;">Verify: ' + escapePdfHtml_(verifyLinks.displayShort) + ' (' + escapePdfHtml_(verifyLinks.token) + ') &middot; ' + escapePdfHtml_(generatedAt) + '</span></td>' +
       '<td style="text-align:right;"><strong>Authorized Revenue Collector</strong><br/><span style="color:#64748b;">Brikama Area Council Treasury</span></td>' +
       '</tr></table>' +
       '</div></div></body></html>';

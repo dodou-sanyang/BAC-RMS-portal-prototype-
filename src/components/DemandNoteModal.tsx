@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { CompoundProperty, CouncilSettings } from '../types';
 import { exportDemandNotePdf } from '../utils/pdfExport';
-import { archiveDocumentToDriveInSheet } from '../services/sheetsBridge';
 import {
   buildInvoicePaymentUrl,
   normalizeCouncilSettings
@@ -18,9 +17,6 @@ import {
   Download,
   Share2,
   ChevronDown,
-  CloudUpload,
-  ExternalLink,
-  Loader2,
   CheckCircle2,
   AlertTriangle
 } from 'lucide-react';
@@ -29,28 +25,22 @@ interface DemandNoteModalProps {
   property: CompoundProperty | null;
   zone: string;
   settings: CouncilSettings;
-  deployedUrl?: string;
-  actor?: { staffId: string; name: string };
   onClose: () => void;
 }
 
 type ShareBannerState =
-  | { type: 'success'; title: string; subtitle?: string; fileUrl?: string }
-  | { type: 'warning' | 'error'; title: string; subtitle: string; showDownloadFallback?: boolean }
+  | { type: 'success'; title: string; subtitle?: string }
+  | { type: 'warning' | 'error'; title: string; subtitle: string }
   | null;
 
 export const DemandNoteModal: React.FC<DemandNoteModalProps> = ({
   property,
   zone,
   settings,
-  deployedUrl = '',
-  actor,
   onClose
 }) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [shareMenuOpen, setShareMenuOpen] = useState<boolean>(false);
-  const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [busyLabel, setBusyLabel] = useState<string>('');
   const [banner, setBanner] = useState<ShareBannerState>(null);
   const shareMenuRef = useRef<HTMLDivElement>(null);
 
@@ -60,7 +50,6 @@ export const DemandNoteModal: React.FC<DemandNoteModalProps> = ({
   useEffect(() => {
     setShareMenuOpen(false);
     setBanner(null);
-    setIsProcessing(false);
   }, [property]);
 
   useEffect(() => {
@@ -141,68 +130,6 @@ export const DemandNoteModal: React.FC<DemandNoteModalProps> = ({
     }
   };
 
-  const handleSaveToDrive = async () => {
-    setShareMenuOpen(false);
-    if (!deployedUrl.trim()) {
-      setBanner({
-        type: 'warning',
-        title: 'Google Apps Script URL Not Connected',
-        subtitle:
-          'Connect your Apps Script Web App URL under Settings -> Deployment & Sync to archive PDFs directly to Google Drive, or download the PDF to your device below.',
-        showDownloadFallback: true
-      });
-      return;
-    }
-
-    setIsProcessing(true);
-    setBusyLabel('Saving to Drive...');
-    const res = await archiveDocumentToDriveInSheet(deployedUrl, {
-      docType: 'demand_note',
-      zone,
-      compoundId: displayCompoundId,
-      rowNumber: property.rowNumber,
-      particulars: property.particulars,
-      careOf: property.careOf,
-      tel: property.tel,
-      plusCode: property.plusCode,
-      arrearsDuration: property.arrearsDuration,
-      arrearsAmount: property.arrearsAmount,
-      amount2026: property.amount2026,
-      totalAmount: property.totalAmount,
-      amountPaid: property.amountPaid,
-      paidDate: property.paidDate,
-      gtrNo: property.gtrNo,
-      balance: property.balance,
-      clientQrDataUrl: qrDataUrl,
-      actorStaffId: actor?.staffId || '',
-      actorName: actor?.name || 'Officer'
-    });
-    setIsProcessing(false);
-    setBusyLabel('');
-
-    if (res.ok && res.data) {
-      setBanner({
-        type: 'success',
-        title: 'Official BAC Invoice PDF archived to Google Drive',
-        subtitle: `${res.data.folderPath} / ${res.data.fileName}`,
-        fileUrl: res.data.fileUrl
-      });
-    } else {
-      const msg = res.error || 'Could not archive PDF to Google Drive.';
-      const isAuth =
-        Boolean(res.needsDriveAuth) ||
-        msg.includes('auth/drive') ||
-        msg.includes('DriveApp') ||
-        msg.toLowerCase().includes('permission');
-      setBanner({
-        type: isAuth ? 'warning' : 'error',
-        title: isAuth ? 'Google Drive Permission Required' : 'Archive to Drive Failed',
-        subtitle: msg,
-        showDownloadFallback: true
-      });
-    }
-  };
-
   return (
     <div className="print-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 backdrop-blur-xs overflow-y-auto">
       <div className="print-modal-card bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[94vh] flex flex-col overflow-hidden my-auto">
@@ -220,22 +147,12 @@ export const DemandNoteModal: React.FC<DemandNoteModalProps> = ({
             <div ref={shareMenuRef} className="relative">
               <button
                 type="button"
-                disabled={isProcessing}
                 onClick={() => setShareMenuOpen((prev) => !prev)}
-                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#374151] hover:bg-[#4b5563] disabled:opacity-60 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#374151] hover:bg-[#4b5563] rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                {isProcessing ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>{busyLabel || 'Processing...'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Share2 className="w-4 h-4" />
-                    <span>Share</span>
-                    <ChevronDown className="w-3.5 h-3.5 opacity-80" />
-                  </>
-                )}
+                <Share2 className="w-4 h-4" />
+                <span>Share</span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-80" />
               </button>
 
               {shareMenuOpen && (
@@ -256,14 +173,6 @@ export const DemandNoteModal: React.FC<DemandNoteModalProps> = ({
                     <Download className="w-4 h-4 text-slate-600 shrink-0" />
                     <span>Download PDF to Device</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveToDrive}
-                    className="w-full text-left px-3.5 py-2 text-xs font-medium hover:bg-slate-100 flex items-center gap-2.5 border-t border-slate-100 mt-1 pt-2 cursor-pointer"
-                  >
-                    <CloudUpload className="w-4 h-4 text-emerald-700 shrink-0" />
-                    <span>Save PDF to Drive</span>
-                  </button>
                 </div>
               )}
             </div>
@@ -278,7 +187,7 @@ export const DemandNoteModal: React.FC<DemandNoteModalProps> = ({
           </div>
         </div>
 
-        {/* Share / Archive Feedback Banner */}
+        {/* Share Feedback Banner */}
         {banner && (
           <div
             className={`no-print mx-6 mt-4 p-3 rounded-lg border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
@@ -303,37 +212,14 @@ export const DemandNoteModal: React.FC<DemandNoteModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {banner.type === 'success' && banner.fileUrl && (
-                <a
-                  href={banner.fileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1.5"
-                >
-                  <span>Open PDF in Drive</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
-              {banner.type !== 'success' && banner.showDownloadFallback && (
-                <button
-                  type="button"
-                  onClick={handleDownloadPdf}
-                  className="px-3 py-1.5 rounded bg-amber-800 hover:bg-amber-900 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download PDF to Device</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setBanner(null)}
-                className="p-1 rounded hover:bg-black/5 text-current cursor-pointer"
-                title="Dismiss"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setBanner(null)}
+              className="p-1 rounded hover:bg-black/5 text-current cursor-pointer self-end sm:self-center"
+              title="Dismiss"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
 

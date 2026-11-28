@@ -40,10 +40,7 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
   const [cr, setCr] = useState<number>(isEditing ? (existingProperty?.cr ?? 0) : 0);
   const [elPlot, setElPlot] = useState<number>(isEditing ? (existingProperty?.elPlot ?? 0) : 0);
   const [plusCode, setPlusCode] = useState(existingProperty?.plusCode || '');
-  const [invoiceDate, setInvoiceDate] = useState(
-    existingProperty?.invoiceDate ||
-      new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' })
-  );
+  const [invoiceDate, setInvoiceDate] = useState(existingProperty?.invoiceDate || '');
   const [arrearsDuration, setArrearsDuration] = useState(
     isEditing ? (existingProperty?.arrearsDuration || '') : ''
   );
@@ -194,7 +191,7 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
               <label className="block font-semibold text-slate-700 mb-1">Invoice Date</label>
               <input
                 type="text"
-                placeholder="DD/MM/YY"
+                placeholder="DD/MM/YY (set when invoiced)"
                 value={invoiceDate}
                 onChange={(e) => setInvoiceDate(e.target.value)}
                 className="w-full p-2 border border-slate-300 rounded font-mono focus:ring-2 focus:ring-[#374151] outline-none"

@@ -4,6 +4,7 @@ import { formatGMD, numberToWordsGambian } from './numberToWords';
 import { BAC_LOGO_DATA_URL } from './councilEmblem';
 import {
   buildInvoicePaymentUrl,
+  buildReceiptVerificationUrl,
   getPropertyStatutoryValuation,
   normalizeCouncilSettings
 } from './valuation';
@@ -55,14 +56,17 @@ function drawTopLeftBacLogo(doc: jsPDF, margin: number, y: number): void {
 
 function drawCenteredBacWatermark(doc: jsPDF, pageWidth: number): void {
   try {
+    const size = 124;
+    const x = (pageWidth - size) / 2;
+    const y = 86;
     const GStateCtor = (doc as any).GState;
     if (typeof (doc as any).saveGraphicsState === 'function' && GStateCtor) {
       (doc as any).saveGraphicsState();
-      (doc as any).setGState(new GStateCtor({ opacity: 0.09 }));
-      doc.addImage(BAC_LOGO_DATA_URL, 'JPEG', (pageWidth - 90) / 2, 102, 90, 90);
+      (doc as any).setGState(new GStateCtor({ opacity: 0.14 }));
+      doc.addImage(BAC_LOGO_DATA_URL, 'JPEG', x, y, size, size);
       (doc as any).restoreGraphicsState();
     } else {
-      doc.addImage(BAC_LOGO_DATA_URL, 'JPEG', (pageWidth - 90) / 2, 102, 90, 90);
+      doc.addImage(BAC_LOGO_DATA_URL, 'JPEG', x, y, size, size);
     }
   } catch {
     // Ignore watermark failure
@@ -444,9 +448,18 @@ export function exportReceiptPdf(params: {
   doc.setFontSize(7.6);
   doc.text(`EMAIL: ${settings.councilEmail}`, headerCenterX, y + 22.4, { align: 'center' });
 
+  const verificationLinks = buildReceiptVerificationUrl({
+    gtrNumber,
+    compoundId: displayCompoundId,
+    zone,
+    amountPaid: paidAmount,
+    paidDate: resolvedPaidDate
+  });
+
   if (qrDataUrl && qrDataUrl.startsWith('data:image/')) {
     try {
       doc.addImage(qrDataUrl, 'PNG', pageWidth - margin - 21, y - 0.5, 21, 21);
+      doc.link(pageWidth - margin - 21, y - 0.5, 21, 21, { url: verificationLinks.fullUrl });
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(6.2);
       doc.setTextColor(51, 65, 85);
@@ -652,7 +665,13 @@ export function exportReceiptPdf(params: {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.8);
   doc.setTextColor(100, 116, 139);
-  doc.text('Local Government Act 2002 · Computer Generated Official Receipt', margin, sigY + 12.5);
+  doc.text(
+    qrDataUrl
+      ? `Local Government Act 2002 · Verify: ${verificationLinks.displayShort} (${verificationLinks.token})`
+      : 'Local Government Act 2002 · Computer Generated Official Receipt',
+    margin,
+    sigY + 12.5
+  );
 
   doc.setFont('times', 'italic');
   doc.setFontSize(10.5);

@@ -132,6 +132,16 @@ export async function updatePropertyInSheet(
   });
 }
 
+export async function markPropertiesInvoicedInSheet(
+  scriptUrl: string,
+  targets: Array<{ zone: string; compoundId: string; rowNumber?: number; invoiceDate: string }>
+): Promise<SheetSyncResult<{ updatedCount: number }>> {
+  return callAppsScriptPost(scriptUrl, {
+    action: 'markPropertiesInvoiced',
+    targets
+  });
+}
+
 export async function saveSettingsInSheet(
   scriptUrl: string,
   settings: CouncilSettings

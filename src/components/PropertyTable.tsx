@@ -3,7 +3,7 @@ import { CompoundProperty } from '../types';
 import { formatGMD } from '../utils/numberToWords';
 import { CreditCard, FileText, Receipt, Edit3, MapPin, Eye, X, Printer } from 'lucide-react';
 
-export type LedgerViewMode = 'compact' | 'detail' | 'map';
+export type LedgerViewMode = 'compact' | 'detail';
 
 export interface BatchSelectedRecord {
   key: string;
@@ -387,7 +387,9 @@ export const PropertyTable: React.FC<PropertyTableProps> = ({
                   statusLabel = 'Partial';
                 }
 
-                const isSettled = (Number(p?.balance) || 0) <= 0 && (Number(p?.totalAmount) || 0) > 0;
+                const isSettled =
+                  statusLower === 'paid' ||
+                  ((Number(p?.balance) || 0) <= 0 && (Number(p?.totalAmount) || 0) > 0);
                 const rowKey = `${String(p?.compoundId || 'unnumbered')}-${p?.rowNumber ?? idx}-${idx}`;
                 const batchKey = getBatchSelectionKey(zone, p, idx);
                 const isBatchChecked = Boolean(selectedBatchMap[batchKey]);
@@ -570,7 +572,30 @@ export const PropertyTable: React.FC<PropertyTableProps> = ({
                     {/* Row Actions */}
                     <td className={`py-2.5 px-3 text-right whitespace-nowrap ${cellBase}`}>
                       <div className="flex items-center justify-end gap-1.5">
-                        {!isSettled ? (
+                        <button
+                          type="button"
+                          disabled={isSettled}
+                          onClick={() => {
+                            if (!isSettled) onOpenDemandNote(p);
+                          }}
+                          title={
+                            isSettled
+                              ? 'Rates settled in full — Invoice disabled'
+                              : 'Generate official Demand Note (Invoice)'
+                          }
+                          className={`px-2 py-1 text-xs font-medium border rounded transition-colors inline-flex items-center gap-1 ${
+                            isSettled
+                              ? 'bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed'
+                              : 'text-slate-700 bg-slate-100 hover:bg-slate-200 border-slate-200 cursor-pointer'
+                          }`}
+                        >
+                          <FileText
+                            className={`w-3.5 h-3.5 ${isSettled ? 'text-slate-400' : 'text-slate-500'}`}
+                          />
+                          <span>Invoice</span>
+                        </button>
+
+                        {!isSettled && (
                           <button
                             type="button"
                             onClick={() => onOpenPayment(p)}
@@ -580,19 +605,7 @@ export const PropertyTable: React.FC<PropertyTableProps> = ({
                             <CreditCard className="w-3.5 h-3.5" />
                             <span>Pay</span>
                           </button>
-                        ) : (
-                          <span className="text-[11px] text-gray-600 font-semibold px-2">Settled</span>
                         )}
-
-                        <button
-                          type="button"
-                          onClick={() => onOpenDemandNote(p)}
-                          title="Generate official Demand Note (Invoice)"
-                          className="px-2 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded transition-colors inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <FileText className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Invoice</span>
-                        </button>
 
                         {p.amountPaid > 0 && (
                           <button

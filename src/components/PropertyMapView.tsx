@@ -18,7 +18,8 @@ import {
   formatCardinalHeading,
   formatDistance,
   formatDuration,
-  haversineDistanceMeters
+  haversineDistanceMeters,
+  projectPointOntoRoute
 } from '../utils/routing';
 import {
   AlertCircle,
@@ -261,6 +262,7 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
   const [activeStepIndex, setActiveStepIndex] = useState<number | null>(null);
   const [liveNextStepIndex, setLiveNextStepIndex] = useState<number | null>(null);
   const [hasArrived, setHasArrived] = useState(false);
+  const [rerouteNotice, setRerouteNotice] = useState<string | null>(null);
   const [mapToast, setMapToast] = useState<MapToastState | null>(null);
 
   // Refs synced with latest state for Leaflet native event listeners (StrictMode-resilient)
@@ -276,6 +278,8 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
   const pendingDestinationRef = useRef<LatLngPoint | null>(null);
   const lastRoutedOriginRef = useRef<LatLngPoint | null>(null);
   const lastRouteFetchAtRef = useRef<number>(0);
+  const coveredTrailRef = useRef<[number, number][]>([]);
+  const activeDestKeyRef = useRef<string>('');
   const lastCompassIconUpdateAtRef = useRef<number>(0);
   const lastCompassIconHeadingRef = useRef<number | null>(null);
 
@@ -349,7 +353,12 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
   }, [properties]);
 
   const drawRouteOnMap = useCallback(
-    (route: ComputedRoute, originIsGps: boolean, skipFitBounds = false) => {
+    (
+      route: ComputedRoute,
+      originIsGps: boolean,
+      skipFitBounds = false,
+      currentUserPos?: LatLngPoint | null
+    ) => {
       const map = mapInstanceRef.current;
       const routeLayer = routeLayerRef.current;
       if (!map || !routeLayer) return;
@@ -371,30 +380,90 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
         startMarker.addTo(routeLayer);
       }
 
-      // White halo casing + vibrant route stroke for visibility on both Street & Satellite tiles
-      const casingLine = L.geoJSON(route.geometry, {
-        style: {
+      const fullLatLngs: [number, number][] = (route.geometry?.coordinates || []).map((c) => [
+        c[1],
+        c[0]
+      ]);
+
+      const projection =
+        originIsGps && currentUserPos
+          ? projectPointOntoRoute(currentUserPos, route.geometry)
+          : null;
+
+      const remainingLatLngs =
+        projection && projection.remainingCoordinates.length >= 2
+          ? projection.remainingCoordinates
+          : fullLatLngs;
+
+      // Remaining active route ahead (normal blue or amber dashed fallback)
+      let boundsTarget: L.Polyline | null = null;
+      if (remainingLatLngs.length >= 2) {
+        L.polyline(remainingLatLngs, {
           color: '#ffffff',
           weight: 8,
-          opacity: 0.85
-        }
-      });
-      const mainLine = L.geoJSON(route.geometry, {
-        style: {
+          opacity: 0.85,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routeLayer);
+
+        const mainLine = L.polyline(remainingLatLngs, {
           color: route.isFallbackStraightLine ? '#d97706' : '#2563eb',
           weight: 4.5,
           opacity: 0.95,
-          dashArray: route.isFallbackStraightLine ? '8 8' : undefined
-        }
-      });
+          dashArray: route.isFallbackStraightLine ? '8 8' : undefined,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routeLayer);
+        boundsTarget = mainLine;
+      }
 
-      casingLine.addTo(routeLayer);
-      mainLine.addTo(routeLayer);
+      // Already covered route segment along current path (light blue)
+      if (
+        projection &&
+        projection.coveredCoordinates.length >= 2 &&
+        projection.distanceFromRouteMeters <= 40
+      ) {
+        L.polyline(projection.coveredCoordinates, {
+          color: '#ffffff',
+          weight: 7,
+          opacity: 0.8,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routeLayer);
+
+        L.polyline(projection.coveredCoordinates, {
+          color: '#7dd3fc',
+          weight: 5,
+          opacity: 0.95,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routeLayer);
+      }
+
+      // Accumulated live GPS breadcrumb trail (preserves walked shortcut path in light blue across reroutes)
+      if (originIsGps && coveredTrailRef.current.length >= 2) {
+        L.polyline(coveredTrailRef.current, {
+          color: '#e0f2fe',
+          weight: 7,
+          opacity: 0.75,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routeLayer);
+
+        L.polyline(coveredTrailRef.current, {
+          color: '#7dd3fc',
+          weight: 5,
+          opacity: 0.95,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routeLayer);
+      }
 
       if (!skipFitBounds) {
-        const routeBounds = mainLine.getBounds();
-        if (routeBounds.isValid()) {
-          map.fitBounds(routeBounds, { padding: [52, 52], maxZoom: 17 });
+        const allBounds =
+          fullLatLngs.length >= 2 ? L.latLngBounds(fullLatLngs) : boundsTarget?.getBounds();
+        if (allBounds && allBounds.isValid()) {
+          map.fitBounds(allBounds, { padding: [52, 52], maxZoom: 17 });
         }
       }
       window.setTimeout(() => {
@@ -409,7 +478,7 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
       origin: LatLngPoint,
       destination: LatLngPoint,
       originIsGps: boolean,
-      options?: { skipFitBounds?: boolean; isLiveRefresh?: boolean }
+      options?: { skipFitBounds?: boolean; isLiveRefresh?: boolean; deviationReroute?: boolean }
     ) => {
       const isLiveRefresh = Boolean(options?.isLiveRefresh);
       const skipFitBounds = Boolean(options?.skipFitBounds);
@@ -423,6 +492,7 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
       if (!isLiveRefresh) {
         setIsRouting(true);
         setActiveStepIndex(null);
+        setRerouteNotice(null);
       }
 
       lastRoutedOriginRef.current = { lat: origin.lat, lng: origin.lng };
@@ -437,10 +507,15 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
         if (controller.signal.aborted) return;
 
         setActiveRoute(route);
-        const distToDest = haversineDistanceMeters(origin, destination);
+        const latestPos = originIsGps ? userLocationRef.current || origin : origin;
+        const distToDest = haversineDistanceMeters(latestPos, destination);
         setHasArrived(distToDest <= 25);
-        setLiveNextStepIndex(findClosestUpcomingStepIndex(route, origin));
-        drawRouteOnMap(route, originIsGps, skipFitBounds);
+        setLiveNextStepIndex(findClosestUpcomingStepIndex(route, latestPos));
+        drawRouteOnMap(route, originIsGps, skipFitBounds, originIsGps ? latestPos : null);
+
+        if (options?.deviationReroute) {
+          setRerouteNotice('Route updated from your current location');
+        }
 
         if (warning && !isLiveRefresh) {
           setMapToast({ type: 'warning', message: warning });
@@ -494,6 +569,7 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
       setFollowUser(centerOnFirstFix || followUserRef.current);
 
       if (!isTrackingGpsRef.current) {
+        isTrackingGpsRef.current = true;
         setIsLocating(true);
         setIsTrackingGps(true);
         map.locate({
@@ -519,8 +595,18 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
     if (map) {
       map.stopLocate();
     }
+    isTrackingGpsRef.current = false;
+    userLocationLayerRef.current?.clearLayers();
+    userCircleRef.current = null;
+    userMarkerRef.current = null;
+    userLocationRef.current = null;
+    compassHeadingRef.current = null;
+    lastCompassIconHeadingRef.current = null;
+    setUserLocation(null);
+    setCompassHeading(null);
     setIsLocating(false);
     setIsTrackingGps(false);
+    setFollowUser(false);
     firstFixPendingRef.current = false;
   }, []);
 
@@ -534,11 +620,14 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
     routeUsesLiveGpsRef.current = false;
     lastRoutedOriginRef.current = null;
     lastRouteFetchAtRef.current = 0;
+    coveredTrailRef.current = [];
+    activeDestKeyRef.current = '';
     setActiveRoute(null);
     setCustomOrigin(null);
     setActiveStepIndex(null);
     setLiveNextStepIndex(null);
     setHasArrived(false);
+    setRerouteNotice(null);
     setIsPickingStart(false);
     setIsRouting(false);
     setMapToast(null);
@@ -572,9 +661,17 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
 
       map.closePopup();
       setHasArrived(false);
+      setRerouteNotice(null);
+
+      const destKey = `${destination.lat.toFixed(6)},${destination.lng.toFixed(6)}`;
+      if (activeDestKeyRef.current !== destKey) {
+        coveredTrailRef.current = [];
+        activeDestKeyRef.current = destKey;
+      }
 
       if (customOriginRef.current) {
         routeUsesLiveGpsRef.current = false;
+        coveredTrailRef.current = [];
         void computeAndRenderRouteRef.current(customOriginRef.current, destination, false);
         return;
       }
@@ -584,6 +681,7 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
       startLiveGpsTracking(false);
 
       if (userLocationRef.current) {
+        coveredTrailRef.current = [[userLocationRef.current.lat, userLocationRef.current.lng]];
         void computeAndRenderRouteRef.current(userLocationRef.current, destination, true);
         return;
       }
@@ -614,6 +712,7 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
       plusCode: encodeLatLngToPlusCode(BAC_REFERENCE_LAT, BAC_REFERENCE_LNG)
     };
     routeUsesLiveGpsRef.current = false;
+    coveredTrailRef.current = [];
     setCustomOrigin(origin);
     setMapToast(null);
     if (dest) {
@@ -734,6 +833,7 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
     });
 
     map.on('locationfound', (e: L.LocationEvent) => {
+      if (!isTrackingGpsRef.current) return;
       setIsLocating(false);
       const { lat, lng } = e.latlng;
       const accuracy = Math.round(e.accuracy || 0);
@@ -820,31 +920,52 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
       if (waitingDest) {
         pendingDestinationRef.current = null;
         routeUsesLiveGpsRef.current = true;
+        coveredTrailRef.current = [[gpsPoint.lat, gpsPoint.lng]];
         void computeAndRenderRouteRef.current(gpsPoint, waitingDest, true);
         return;
       }
 
-      // Live dynamic route + maneuver update as collector moves
+      // Live dynamic route + covered path progress + deviation/shortcut rerouting
       const currentRoute = activeRouteRef.current;
       if (currentRoute && routeUsesLiveGpsRef.current && !customOriginRef.current) {
+        const trail = coveredTrailRef.current;
+        const lastTrail = trail.length > 0 ? trail[trail.length - 1] : null;
+        if (
+          !lastTrail ||
+          haversineDistanceMeters({ lat: lastTrail[0], lng: lastTrail[1] }, gpsPoint) >= 2.5
+        ) {
+          trail.push([gpsPoint.lat, gpsPoint.lng]);
+        }
+
+        const projection = projectPointOntoRoute(gpsPoint, currentRoute.geometry);
         const distToDest = haversineDistanceMeters(gpsPoint, currentRoute.destination);
         const arrivedNow = distToDest <= 25;
         setHasArrived(arrivedNow);
         setLiveNextStepIndex(findClosestUpcomingStepIndex(currentRoute, gpsPoint));
 
+        // Immediately advance light-blue covered path & shorten remaining normal route
+        drawRouteOnMap(currentRoute, true, true, gpsPoint);
+
         if (!arrivedNow) {
           const prevOrigin = lastRoutedOriginRef.current || currentRoute.origin;
           const movedMeters = haversineDistanceMeters(prevOrigin, gpsPoint);
           const elapsedMs = Date.now() - lastRouteFetchAtRef.current;
-          if (
-            (movedMeters >= 20 && elapsedMs >= 8000) ||
-            (movedMeters >= 50 && elapsedMs >= 3000)
-          ) {
+          const offRouteMeters = projection ? projection.distanceFromRouteMeters : 0;
+          const isDeviation = offRouteMeters >= 28 && elapsedMs >= 3000;
+          const isPeriodicProgress =
+            (movedMeters >= 15 && elapsedMs >= 5000) ||
+            (movedMeters >= 40 && elapsedMs >= 2500);
+
+          if (isDeviation || isPeriodicProgress) {
             void computeAndRenderRouteRef.current(
               gpsPoint,
               currentRoute.destination,
               true,
-              { skipFitBounds: true, isLiveRefresh: true }
+              {
+                skipFitBounds: true,
+                isLiveRefresh: true,
+                deviationReroute: isDeviation
+              }
             );
           }
         }
@@ -884,6 +1005,8 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
       setIsPickingStart(false);
       setCustomOrigin(pickedOrigin);
       routeUsesLiveGpsRef.current = false;
+      coveredTrailRef.current = [];
+      setRerouteNotice(null);
       setMapToast(null);
 
       const targetDest =
@@ -1192,32 +1315,59 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
         <div className="relative w-full h-[460px] sm:h-[560px] bg-slate-100">
           <div ref={mapContainerRef} className="w-full h-full z-10" />
 
-          {/* Top-Right Floating Layer Toggle (Street Map vs Satellite) */}
-          <div className="absolute top-3 right-3 z-[450] flex items-center gap-1 p-1 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg shadow-md">
+          {/* Top-Right Floating Visual Layer Toggle Switch (Street View vs Satellite View) */}
+          <div className="absolute top-3 right-3 z-[450] flex items-center gap-2 px-2.5 py-1.5 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-xl shadow-md">
             <button
               type="button"
               onClick={() => setBaseLayer('street')}
-              className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 baseLayer === 'street'
-                  ? 'bg-[#374151] text-white'
-                  : 'text-slate-700 hover:bg-slate-100'
+                  ? 'font-bold text-slate-900'
+                  : 'font-medium text-slate-500 hover:text-slate-800'
               }`}
               title="Switch to OpenStreetMap Street View"
             >
-              <MapIcon className="w-3.5 h-3.5" />
+              <MapIcon className={`w-3.5 h-3.5 ${baseLayer === 'street' ? 'text-[#374151]' : 'text-slate-400'}`} />
               <span>Street</span>
             </button>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={baseLayer === 'satellite'}
+              aria-label="Toggle between Street view and Satellite view"
+              onClick={() =>
+                setBaseLayer((prev) => (prev === 'street' ? 'satellite' : 'street'))
+              }
+              title={
+                baseLayer === 'street'
+                  ? 'Switch to Satellite View'
+                  : 'Switch to Street View'
+              }
+              className={`relative inline-flex h-5 w-10 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#374151]/30 ${
+                baseLayer === 'satellite'
+                  ? 'bg-blue-600 border-blue-700'
+                  : 'bg-[#374151] border-slate-700'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                  baseLayer === 'satellite' ? 'translate-x-[20px]' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
+
             <button
               type="button"
               onClick={() => setBaseLayer('satellite')}
-              className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 baseLayer === 'satellite'
-                  ? 'bg-[#374151] text-white'
-                  : 'text-slate-700 hover:bg-slate-100'
+                  ? 'font-bold text-blue-700'
+                  : 'font-medium text-slate-500 hover:text-slate-800'
               }`}
               title="Switch to Esri World Imagery Satellite View"
             >
-              <Layers className="w-3.5 h-3.5" />
+              <Layers className={`w-3.5 h-3.5 ${baseLayer === 'satellite' ? 'text-blue-600' : 'text-slate-400'}`} />
               <span>Satellite</span>
             </button>
           </div>
@@ -1437,13 +1587,29 @@ export const PropertyMapView: React.FC<PropertyMapViewProps> = ({
                         Next Move{effectiveHeadingDeg !== null ? ` · Heading ${formatCardinalHeading(effectiveHeadingDeg)}` : ''}
                       </span>
                       <p className="font-bold leading-snug">{activeLiveStep.instruction}</p>
+                      {rerouteNotice && (
+                        <p className="text-[10.5px] font-semibold text-sky-700 mt-0.5">
+                          {rerouteNotice}
+                        </p>
+                      )}
                     </div>
                   </>
                 ) : null}
               </div>
             )}
 
-            {/* Distance, ETA & Origin Summary */}
+            {/* Path Progress Legend + Distance, ETA & Origin Summary */}
+            <div className="px-4 py-2 border-b border-slate-200 bg-slate-50/70 flex items-center gap-4 text-[10.5px] font-semibold text-slate-700">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-4 h-1.5 rounded-full bg-[#7dd3fc] border border-sky-400 inline-block" />
+                Covered Path
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-4 h-1.5 rounded-full bg-[#2563eb] inline-block" />
+                Remaining Route
+              </span>
+            </div>
+
             <div className="px-4 py-2.5 border-b border-slate-200 bg-white flex items-center justify-between gap-3 text-xs">
               <div>
                 <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">

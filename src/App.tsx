@@ -78,7 +78,7 @@ import {
   AlertTriangle,
   BarChart3,
   TableProperties,
-  Scale,
+  Settings,
   LayoutList,
   Columns3,
   LogOut,
@@ -206,7 +206,7 @@ export default function App() {
   });
 
   const zoneNames = useMemo(() => Object.keys(zones), [zones]);
-  const [activeSection, setActiveSection] = useState<'analytics' | 'ledger' | 'settings'>('analytics');
+  const [activeSection, setActiveSection] = useState<'analytics' | 'ledger' | 'map' | 'settings'>('analytics');
   const [activeZone, setActiveZone] = useState<string>('Jabang');
   const [ledgerViewMode, setLedgerViewMode] = useState<LedgerViewMode>('compact');
 
@@ -1360,45 +1360,57 @@ export default function App() {
             </div>
           </div>
 
-          {/* Primary Navigation Buttons: Analytics | Ledger | (Manager Only: Settings) */}
+          {/* Primary Navigation Buttons: Analytics | Ledger | Map | (Manager Only: Settings) */}
           <nav
             aria-label="Primary Sections"
             className="hidden md:flex items-center gap-1 bg-[#1f2937] p-1 rounded-lg border border-gray-600 shrink-0"
           >
             <button
               onClick={() => setActiveSection('analytics')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
                 activeSection === 'analytics'
                   ? 'bg-white text-gray-900 shadow-sm font-bold'
                   : 'text-gray-300 hover:text-white hover:bg-gray-700/70'
               }`}
             >
-              <BarChart3 className="w-3.5 h-3.5" />
+              <BarChart3 className={`w-3.5 h-3.5 shrink-0 ${activeSection === 'analytics' ? 'text-[#374151]' : 'text-[#d4af37]'}`} />
               <span>Analytics</span>
             </button>
 
             <button
               onClick={() => setActiveSection('ledger')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
                 activeSection === 'ledger'
                   ? 'bg-white text-gray-900 shadow-sm font-bold'
                   : 'text-gray-300 hover:text-white hover:bg-gray-700/70'
               }`}
             >
-              <TableProperties className="w-3.5 h-3.5" />
+              <TableProperties className={`w-3.5 h-3.5 shrink-0 ${activeSection === 'ledger' ? 'text-[#374151]' : 'text-[#d4af37]'}`} />
               <span>Ledger</span>
+            </button>
+
+            <button
+              onClick={() => setActiveSection('map')}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                activeSection === 'map'
+                  ? 'bg-white text-gray-900 shadow-sm font-bold'
+                  : 'text-gray-300 hover:text-white hover:bg-gray-700/70'
+              }`}
+            >
+              <MapIcon className={`w-3.5 h-3.5 shrink-0 ${activeSection === 'map' ? 'text-[#374151]' : 'text-[#d4af37]'}`} />
+              <span>Map</span>
             </button>
 
             {isManager && (
               <button
                 onClick={() => setActiveSection('settings')}
-                className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
                   activeSection === 'settings'
                     ? 'bg-white text-gray-900 shadow-sm font-bold'
                     : 'text-gray-300 hover:text-white hover:bg-gray-700/70'
                 }`}
               >
-                <Scale className="w-3.5 h-3.5" />
+                <Settings className={`w-3.5 h-3.5 shrink-0 ${activeSection === 'settings' ? 'text-[#374151]' : 'text-[#d4af37]'}`} />
                 <span>Settings</span>
               </button>
             )}
@@ -1458,35 +1470,44 @@ export default function App() {
         {/* Mobile Section Navigation Strip */}
         <div
           className={`md:hidden border-t border-gray-600/70 bg-[#1f2937] px-4 py-1.5 grid gap-1 ${
-            isManager ? 'grid-cols-3' : 'grid-cols-2'
+            isManager ? 'grid-cols-4' : 'grid-cols-3'
           }`}
         >
           <button
             onClick={() => setActiveSection('analytics')}
-            className={`py-1.5 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 cursor-pointer ${
-              activeSection === 'analytics' ? 'bg-white text-gray-900' : 'text-gray-300'
+            className={`py-1.5 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              activeSection === 'analytics' ? 'bg-white text-gray-900 font-bold' : 'text-gray-300'
             }`}
           >
-            <BarChart3 className="w-3.5 h-3.5" />
+            <BarChart3 className={`w-3.5 h-3.5 shrink-0 ${activeSection === 'analytics' ? 'text-[#374151]' : 'text-[#d4af37]'}`} />
             <span>Analytics</span>
           </button>
           <button
             onClick={() => setActiveSection('ledger')}
-            className={`py-1.5 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 cursor-pointer ${
-              activeSection === 'ledger' ? 'bg-white text-gray-900' : 'text-gray-300'
+            className={`py-1.5 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              activeSection === 'ledger' ? 'bg-white text-gray-900 font-bold' : 'text-gray-300'
             }`}
           >
-            <TableProperties className="w-3.5 h-3.5" />
+            <TableProperties className={`w-3.5 h-3.5 shrink-0 ${activeSection === 'ledger' ? 'text-[#374151]' : 'text-[#d4af37]'}`} />
             <span>Ledger</span>
+          </button>
+          <button
+            onClick={() => setActiveSection('map')}
+            className={`py-1.5 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+              activeSection === 'map' ? 'bg-white text-gray-900 font-bold' : 'text-gray-300'
+            }`}
+          >
+            <MapIcon className={`w-3.5 h-3.5 shrink-0 ${activeSection === 'map' ? 'text-[#374151]' : 'text-[#d4af37]'}`} />
+            <span>Map</span>
           </button>
           {isManager && (
             <button
               onClick={() => setActiveSection('settings')}
-              className={`py-1.5 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 cursor-pointer ${
-                activeSection === 'settings' ? 'bg-white text-gray-900' : 'text-gray-300'
+              className={`py-1.5 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeSection === 'settings' ? 'bg-white text-gray-900 font-bold' : 'text-gray-300'
               }`}
             >
-              <Scale className="w-3.5 h-3.5" />
+              <Settings className={`w-3.5 h-3.5 shrink-0 ${activeSection === 'settings' ? 'text-[#374151]' : 'text-[#d4af37]'}`} />
               <span>Settings</span>
             </button>
           )}
@@ -1713,72 +1734,155 @@ export default function App() {
                   >
                     <button
                       onClick={() => setLedgerViewMode('compact')}
-                      className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                         ledgerViewMode === 'compact'
                           ? 'bg-[#374151] text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
                       }`}
                     >
-                      <LayoutList className="w-3.5 h-3.5" />
+                      <LayoutList className={`w-3.5 h-3.5 shrink-0 ${ledgerViewMode === 'compact' ? 'text-[#d4af37]' : 'text-slate-500'}`} />
                       <span>Compact View</span>
                     </button>
 
                     <button
                       onClick={() => setLedgerViewMode('detail')}
-                      className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                         ledgerViewMode === 'detail'
                           ? 'bg-[#374151] text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
                       }`}
                     >
-                      <Columns3 className="w-3.5 h-3.5" />
+                      <Columns3 className={`w-3.5 h-3.5 shrink-0 ${ledgerViewMode === 'detail' ? 'text-[#d4af37]' : 'text-slate-500'}`} />
                       <span>Detail View</span>
-                    </button>
-
-                    <button
-                      onClick={() => setLedgerViewMode('map')}
-                      className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                        ledgerViewMode === 'map'
-                          ? 'bg-[#374151] text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      <MapIcon className="w-3.5 h-3.5" />
-                      <span>Map View</span>
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* PROPERTY LEDGER VIEW: MAP VIEW OR COMPACT/DETAIL TABLE */}
-              {ledgerViewMode === 'map' ? (
-                <PropertyMapView
-                  properties={filteredRecords}
-                  zone={effectiveActiveZone}
-                  hasActiveFilter={Boolean(searchQuery.trim() || statusFilter !== 'ALL')}
-                  onOpenPayment={(p) => setPaymentProperty(p)}
-                />
-              ) : (
-                <PropertyTable
-                  properties={filteredRecords}
-                  zone={effectiveActiveZone}
-                  totalZoneCount={currentZoneRecords.length}
-                  viewMode={ledgerViewMode}
-                  hasActiveFilter={Boolean(searchQuery.trim() || statusFilter !== 'ALL')}
-                  selectedBatchMap={selectedBatchMap}
-                  onToggleSelectProperty={handleToggleSelectProperty}
-                  onToggleSelectAllVisible={handleToggleSelectAllVisible}
-                  onClearBatchSelection={handleClearBatchSelection}
-                  onOpenBatchPrint={() => setIsBatchPrintOpen(true)}
-                  onOpenDetail={(p) => setDetailProperty(p)}
-                  onOpenPayment={(p) => setPaymentProperty(p)}
-                  onOpenDemandNote={(p) => setDemandNoteProperty(p)}
-                  onOpenReceipt={(p) => setReceiptProperty(p)}
-                  onEditProperty={(p) => setEditProperty(p)}
-                />
-              )}
+              {/* PROPERTY LEDGER TABLE (COMPACT OR DETAIL VIEW) */}
+              <PropertyTable
+                properties={filteredRecords}
+                zone={effectiveActiveZone}
+                totalZoneCount={currentZoneRecords.length}
+                viewMode={ledgerViewMode}
+                hasActiveFilter={Boolean(searchQuery.trim() || statusFilter !== 'ALL')}
+                selectedBatchMap={selectedBatchMap}
+                onToggleSelectProperty={handleToggleSelectProperty}
+                onToggleSelectAllVisible={handleToggleSelectAllVisible}
+                onClearBatchSelection={handleClearBatchSelection}
+                onOpenBatchPrint={() => setIsBatchPrintOpen(true)}
+                onOpenDetail={(p) => setDetailProperty(p)}
+                onOpenPayment={(p) => setPaymentProperty(p)}
+                onOpenDemandNote={(p) => setDemandNoteProperty(p)}
+                onOpenReceipt={(p) => setReceiptProperty(p)}
+                onEditProperty={(p) => setEditProperty(p)}
+              />
             </ErrorBoundary>
           </>
+        )}
+
+        {activeSection === 'map' && (
+          <div className="space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-gray-200">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <MapIcon className="w-5 h-5 text-[#374151]" />
+                    <span>{effectiveActiveZone} Zone Property Map</span>
+                  </h1>
+                  <span className="text-xs text-gray-500 font-medium">
+                    &middot; Year {settings.fiscalYear}
+                  </span>
+                </div>
+
+                {isManager ? (
+                  <div className="flex flex-wrap items-center gap-1 bg-slate-200/70 p-1 rounded-lg w-fit">
+                    {zoneNames.map((z) => {
+                      const isActive = effectiveActiveZone === z;
+                      return (
+                        <button
+                          key={z}
+                          onClick={() => handleZoneChange(z)}
+                          className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            isActive
+                              ? 'bg-[#374151] text-white shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                          }`}
+                        >
+                          {z} Zone
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700">
+                    <MapPin className="w-3.5 h-3.5 text-[#374151]" />
+                    <span>Assigned Zone: {effectiveActiveZone} Zone (Collector Access)</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => setActiveSection('ledger')}
+                  className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-gray-300 rounded-lg shadow-xs transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <TableProperties className="w-3.5 h-3.5 text-[#374151]" />
+                  <span>Open Zone Ledger</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex-1 relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                  <Search className="w-4 h-4" />
+                </div>
+                <input
+                  type="text"
+                  placeholder={`Search ${effectiveActiveZone} Zone markers by Compound ID, Owner Name, Tel, or Plus Code...`}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-4 py-1.5 border border-gray-300 rounded-lg text-xs sm:text-sm focus:ring-2 focus:ring-[#374151] focus:border-transparent outline-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-lg overflow-x-auto">
+                {(['ALL', 'PENDING', 'PARTIAL', 'PAID', 'ARREARS'] as const).map((status) => (
+                  <button
+                    key={status}
+                    onClick={() => setStatusFilter(status)}
+                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      statusFilter === status
+                        ? 'bg-white text-gray-900 shadow-xs font-semibold'
+                        : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    {status === 'ALL'
+                      ? 'All'
+                      : status === 'ARREARS'
+                      ? 'In Arrears'
+                      : status.charAt(0) + status.slice(1).toLowerCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <ErrorBoundary
+              resetKey={`map-${effectiveActiveZone}`}
+              onResetZone={() => {
+                setSearchQuery('');
+                setStatusFilter('ALL');
+              }}
+            >
+              <PropertyMapView
+                properties={filteredRecords}
+                zone={effectiveActiveZone}
+                hasActiveFilter={Boolean(searchQuery.trim() || statusFilter !== 'ALL')}
+                onOpenPayment={(p) => setPaymentProperty(p)}
+              />
+            </ErrorBoundary>
+          </div>
         )}
 
         {isManager && activeSection === 'settings' && (
@@ -1877,8 +1981,6 @@ export default function App() {
           property={demandNoteProperty}
           zone={effectiveActiveZone}
           settings={settings}
-          deployedUrl={deployedUrl}
-          actor={{ staffId: currentUser.staffId, name: currentUser.name }}
           onClose={() => setDemandNoteProperty(null)}
         />
       )}
@@ -1895,8 +1997,6 @@ export default function App() {
           property={receiptProperty}
           zone={effectiveActiveZone}
           settings={settings}
-          deployedUrl={deployedUrl}
-          actor={{ staffId: currentUser.staffId, name: currentUser.name }}
           onClose={() => setReceiptProperty(null)}
         />
       )}

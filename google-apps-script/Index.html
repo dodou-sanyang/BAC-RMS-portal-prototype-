@@ -108,11 +108,24 @@
         </div>
       </div>
 
-      <!-- Primary 3-Section Navigation Buttons -->
-      <nav class="flex items-center gap-1 bg-[#1f2937] p-1 rounded-lg border border-gray-600">
-        <button type="button" onclick="switchSection('analytics')" id="navAnalytics" class="zone-tab-btn active">Analytics</button>
-        <button type="button" onclick="switchSection('ledger')" id="navLedger" class="zone-tab-btn">Ledger</button>
-        <button type="button" onclick="switchSection('settings')" id="navSettings" class="zone-tab-btn hidden">Settings</button>
+      <!-- Primary Navigation Buttons: Analytics | Ledger | Map | (Manager Only: Settings) -->
+      <nav class="flex items-center gap-1 bg-[#1f2937] p-1 rounded-lg border border-gray-600 overflow-x-auto">
+        <button type="button" onclick="switchSection('analytics')" id="navAnalytics" class="zone-tab-btn active">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 16v-5m5 5V8m5 8v-3"/></svg>
+          <span>Analytics</span>
+        </button>
+        <button type="button" onclick="switchSection('ledger')" id="navLedger" class="zone-tab-btn">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18M9 4v16M4 4h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1z"/></svg>
+          <span>Ledger</span>
+        </button>
+        <button type="button" onclick="switchSection('map')" id="navMap" class="zone-tab-btn">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+          <span>Map</span>
+        </button>
+        <button type="button" onclick="switchSection('settings')" id="navSettings" class="zone-tab-btn hidden">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Settings</span>
+        </button>
       </nav>
 
       <!-- Header Officer Identity, Subtle Async Indicator & Sign Out -->
@@ -161,7 +174,10 @@
         <div class="flex flex-wrap items-center gap-2">
           <div id="analyticsZoneTabs" class="flex flex-wrap items-center gap-1 bg-gray-200/70 p-1 rounded-lg"></div>
           <span id="analyticsLockedBadge" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-gray-300 text-gray-800"></span>
-          <button type="button" onclick="switchSection('ledger')" class="btn-bac-primary text-xs py-1.5 px-3">Open Ledger &rarr;</button>
+          <button type="button" onclick="switchSection('ledger')" class="btn-bac-primary text-xs py-1.5 px-3 whitespace-nowrap">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18M9 4v16M4 4h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1z"/></svg>
+            <span>Open Ledger &rarr;</span>
+          </button>
         </div>
       </div>
 
@@ -344,126 +360,22 @@
           <button type="button" onclick="setStatusFilter('ARREARS')" id="filterARREARS" class="filter-btn px-2.5 py-1.5 text-xs font-medium rounded-md text-gray-600 hover:text-gray-900">Arrears</button>
         </div>
 
-        <!-- Compact vs Detail vs Map View Switcher -->
+        <!-- Compact vs Detail View Switcher -->
         <div class="flex items-center gap-1 bg-gray-200/70 p-1 rounded-lg shrink-0">
-          <button type="button" onclick="setLedgerViewMode('compact')" id="btnViewCompact" class="px-2.5 py-1.5 text-xs font-semibold rounded-md bg-[#374151] text-white cursor-pointer">Compact View</button>
-          <button type="button" onclick="setLedgerViewMode('detail')" id="btnViewDetail" class="px-2.5 py-1.5 text-xs font-semibold rounded-md text-gray-600 hover:text-gray-900 cursor-pointer">Detail View</button>
-          <button type="button" onclick="setLedgerViewMode('map')" id="btnViewMap" class="px-2.5 py-1.5 text-xs font-semibold rounded-md text-gray-600 hover:text-gray-900 cursor-pointer inline-flex items-center gap-1">
-            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
-            <span>Map View</span>
+          <button type="button" onclick="setLedgerViewMode('compact')" id="btnViewCompact" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#374151] text-white cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+            <svg class="w-3.5 h-3.5 shrink-0 text-[#d4af37]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            <span>Compact View</span>
+          </button>
+          <button type="button" onclick="setLedgerViewMode('detail')" id="btnViewDetail" class="px-3 py-1.5 text-xs font-semibold rounded-md text-gray-700 hover:text-gray-900 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+            <svg class="w-3.5 h-3.5 shrink-0 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4v16m6-16v16M4 4h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1z"/></svg>
+            <span>Detail View</span>
           </button>
         </div>
 
-        <button type="button" onclick="loadProperties()" title="Reload Ledger Data" class="btn-bac-outline px-3 py-1.5 flex items-center gap-1.5 text-xs text-gray-700">
+        <button type="button" onclick="loadProperties()" title="Reload Ledger Data" class="btn-bac-outline px-3 py-1.5 flex items-center gap-1.5 text-xs text-gray-700 whitespace-nowrap">
           <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
           <span>Sync</span>
         </button>
-      </div>
-    </div>
-
-    <!-- INTERACTIVE MAP VIEW CONTAINER (TOGGLED BY MAP VIEW BUTTON) -->
-    <div id="ledgerMapContainer" class="hidden bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-      <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <span id="mapZoneLabel" class="text-xs font-bold text-gray-900">Collector Property Map</span>
-          <span id="mapCountBadge" class="text-[11px] font-mono font-semibold bg-white border border-gray-300 text-gray-700 px-2 py-0.5 rounded-md">0 / 0 mapped</span>
-          <span id="mapSkippedBadge" class="text-[11px] text-gray-500"></span>
-          <span id="mapGpsBadge" class="hidden text-[11px] font-mono font-semibold text-blue-700"></span>
-          <span id="mapHeadingBadge" class="hidden text-[11px] font-mono font-bold text-slate-800"></span>
-        </div>
-        <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-gray-700">
-          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#059669] inline-block"></span>Paid (<span id="mapLegendPaid">0</span>)</span>
-          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#d97706] inline-block"></span>Partial (<span id="mapLegendPartial">0</span>)</span>
-          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#dc2626] inline-block"></span>Pending (<span id="mapLegendPending">0</span>)</span>
-        </div>
-      </div>
-
-      <div id="mapLayoutGrid" class="grid grid-cols-1">
-        <div class="relative w-full h-[460px] sm:h-[560px] bg-gray-100">
-          <div id="propertiesMap" class="w-full h-full z-10"></div>
-
-          <!-- Bottom-Left Floating GPS & Routing Action Bar -->
-          <div class="absolute bottom-4 left-3 z-[450] flex flex-wrap items-center gap-2">
-            <button type="button" id="btnGasLocateMe" onclick="locateUserOnGasMap()" title="Continuously track my live GPS location and heading" class="px-3 py-2 text-xs font-semibold bg-white/95 hover:bg-white text-slate-900 border border-slate-300 rounded-lg shadow-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
-              <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2"/></svg>
-              <span id="btnGasLocateMeLabel">Locate Me</span>
-            </button>
-
-            <button type="button" id="btnGasRecenter" onclick="recenterGasGps()" title="Re-center map on my live GPS location" class="hidden px-3 py-2 text-xs font-semibold bg-white/95 hover:bg-white text-blue-700 border border-blue-300 rounded-lg shadow-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
-              <span>Re-center</span>
-            </button>
-
-            <button type="button" id="btnGasStopGps" onclick="stopGasLiveTracking()" title="Pause live GPS tracking" class="hidden px-2.5 py-2 text-xs font-semibold bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg shadow-md transition-colors inline-flex items-center gap-1 whitespace-nowrap cursor-pointer">
-              <span>Stop GPS</span>
-            </button>
-
-            <button type="button" id="btnGasPickStart" onclick="togglePickStartOnGasMap()" title="Click anywhere on the map to set a custom starting point for directions" class="px-3 py-2 text-xs font-semibold bg-white/95 hover:bg-white text-slate-800 border border-slate-300 rounded-lg shadow-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
-              <span id="btnGasPickStartLabel">Pick Start</span>
-            </button>
-
-            <button type="button" id="btnGasClearRoute" onclick="clearGasMapRoute()" title="Clear active route and start marker" class="hidden px-3 py-2 text-xs font-semibold bg-white/95 hover:bg-red-50 text-red-700 border border-red-200 rounded-lg shadow-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-              <span>Clear Route</span>
-            </button>
-          </div>
-
-          <!-- Non-blocking GPS / Routing Toast Banner -->
-          <div id="mapStatusBanner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-[500] w-[92%] max-w-md pointer-events-auto">
-            <div id="mapStatusCard" class="rounded-xl border border-amber-300 bg-amber-50/95 text-amber-950 shadow-lg px-3.5 py-2.5 text-xs flex items-start justify-between gap-2.5">
-              <div class="flex items-start gap-2 min-w-0">
-                <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01"/></svg>
-                <div class="space-y-1.5">
-                  <p id="mapStatusText" class="font-medium leading-snug"></p>
-                  <div id="mapStatusFallbackActions" class="hidden flex flex-wrap items-center gap-2 pt-0.5">
-                    <button type="button" onclick="enablePickStartFromBanner()" class="px-2.5 py-1 text-[11px] font-semibold bg-white border border-amber-400 text-amber-950 rounded-md hover:bg-amber-100 cursor-pointer">Pick Start on Map</button>
-                    <button type="button" onclick="useFallbackOriginOnGasMap()" class="px-2.5 py-1 text-[11px] font-semibold bg-[#374151] text-white rounded-md hover:bg-[#1f2937] cursor-pointer">Route from Brikama Center</button>
-                  </div>
-                </div>
-              </div>
-              <button type="button" id="btnDismissMapStatus" onclick="hideGasMapStatus()" class="p-0.5 rounded hover:bg-black/5 shrink-0 cursor-pointer" aria-label="Dismiss message">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-              </button>
-            </div>
-          </div>
-
-          <div id="mapEmptyOverlay" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-[440] w-[92%] max-w-lg">
-            <div class="bg-white/95 border border-amber-300 rounded-xl shadow-lg px-4 py-3 flex items-start gap-3">
-              <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
-              <div class="text-xs">
-                <p id="mapEmptyTitle" class="font-bold text-gray-900">No Mappable Google Plus Codes</p>
-                <p id="mapEmptyDesc" class="text-gray-600 mt-0.5">No properties matching the current zone or filter have valid Google Plus Codes. Map remains centered on Greater Banjul / Brikama.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Turn-by-Turn Instructions Side Drawer -->
-        <aside id="mapDirectionsPanel" aria-label="Turn-by-turn directions" class="hidden border-t lg:border-t-0 lg:border-l border-slate-200 bg-white flex flex-col max-h-[380px] lg:max-h-[560px]">
-          <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                <svg class="w-3.5 h-3.5 text-blue-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-                <span>Turn-by-Turn Directions</span>
-              </div>
-              <p id="mapDirectionsTarget" class="text-[11px] text-slate-600 mt-0.5 truncate"></p>
-            </div>
-            <button type="button" onclick="clearGasMapRoute()" class="px-2 py-1 text-[11px] font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-md whitespace-nowrap shrink-0 cursor-pointer">
-              Clear Route
-            </button>
-          </div>
-          <div id="mapLiveStepBanner" class="hidden px-4 py-2.5 border-b text-xs"></div>
-          <div class="px-4 py-2.5 border-b border-slate-200 bg-white flex items-center justify-between gap-3 text-xs">
-            <div>
-              <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">Distance &amp; Est. Drive</span>
-              <span id="mapDirectionsSummary" class="font-mono font-bold tabular-nums text-slate-900">--</span>
-            </div>
-            <button type="button" onclick="enablePickStartFromDirections()" class="px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-md whitespace-nowrap shrink-0 cursor-pointer">
-              Change Start
-            </button>
-          </div>
-          <ol id="mapDirectionsSteps" class="flex-1 overflow-y-auto divide-y divide-slate-100"></ol>
-        </aside>
       </div>
     </div>
 
@@ -515,6 +427,173 @@
     </div>
     </section>
 
+    <!-- ==================== SECTION 2B: TOP-LEVEL PROPERTY MAP ==================== -->
+    <section id="sectionMap" class="hidden space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-gray-200">
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-lg font-bold text-gray-900 inline-flex items-center gap-2">
+              <svg class="w-5 h-5 text-[#374151] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+              <span id="mapSectionTitle">Property Rates GIS Map</span>
+            </h2>
+          </div>
+          <div id="mapZoneButtons" class="flex flex-wrap items-center gap-1.5"></div>
+          <span id="mapCollectorZoneBadge" class="hidden inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700"></span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="switchSection('ledger')" class="btn-bac-outline px-3 py-1.5 text-xs font-semibold text-gray-700 whitespace-nowrap">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18M9 4v16M4 4h16a1 1 0 011 1v14a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1z"/></svg>
+            <span>Open Zone Ledger</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex-1 relative">
+          <svg class="w-4 h-4 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input
+            type="text"
+            id="mapSearchInput"
+            placeholder="Search map markers by Compound ID (e.g. JB0001), Owner Name, Tel, or Plus Code..."
+            oninput="handleMapSearch(this.value)"
+            class="w-full pl-9 pr-4 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#374151] focus:border-transparent outline-none"
+          />
+        </div>
+
+        <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-lg shrink-0 overflow-x-auto">
+          <button type="button" onclick="setStatusFilter('ALL')" id="mapFilterALL" class="map-filter-btn px-2.5 py-1 text-xs font-medium rounded-md bg-white text-gray-900 shadow-sm whitespace-nowrap">All</button>
+          <button type="button" onclick="setStatusFilter('PENDING')" id="mapFilterPENDING" class="map-filter-btn px-2.5 py-1 text-xs font-medium rounded-md text-gray-600 hover:text-gray-900 whitespace-nowrap">Pending</button>
+          <button type="button" onclick="setStatusFilter('PARTIAL')" id="mapFilterPARTIAL" class="map-filter-btn px-2.5 py-1 text-xs font-medium rounded-md text-gray-600 hover:text-gray-900 whitespace-nowrap">Partial</button>
+          <button type="button" onclick="setStatusFilter('PAID')" id="mapFilterPAID" class="map-filter-btn px-2.5 py-1 text-xs font-medium rounded-md text-gray-600 hover:text-gray-900 whitespace-nowrap">Paid</button>
+          <button type="button" onclick="setStatusFilter('ARREARS')" id="mapFilterARREARS" class="map-filter-btn px-2.5 py-1 text-xs font-medium rounded-md text-gray-600 hover:text-gray-900 whitespace-nowrap">Arrears</button>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE MAP VIEW CONTAINER -->
+      <div id="ledgerMapContainer" class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="mapZoneLabel" class="text-xs font-bold text-gray-900">Collector Property Map</span>
+            <span id="mapCountBadge" class="text-[11px] font-mono font-semibold bg-white border border-gray-300 text-gray-700 px-2 py-0.5 rounded-md">0 / 0 mapped</span>
+            <span id="mapSkippedBadge" class="text-[11px] text-gray-500"></span>
+            <span id="mapGpsBadge" class="hidden text-[11px] font-mono font-semibold text-blue-700"></span>
+            <span id="mapHeadingBadge" class="hidden text-[11px] font-mono font-bold text-slate-800"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-gray-700">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#059669] inline-block"></span>Paid (<span id="mapLegendPaid">0</span>)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#d97706] inline-block"></span>Partial (<span id="mapLegendPartial">0</span>)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#dc2626] inline-block"></span>Pending (<span id="mapLegendPending">0</span>)</span>
+          </div>
+        </div>
+
+        <div id="mapLayoutGrid" class="grid grid-cols-1">
+          <div class="relative w-full h-[460px] sm:h-[560px] bg-gray-100">
+            <div id="propertiesMap" class="w-full h-full z-10"></div>
+
+            <!-- Top-Right Floating Visual Layer Toggle Switch (Street View vs Satellite View) -->
+            <div class="absolute top-3 right-3 z-[450] flex items-center gap-2 px-2.5 py-1.5 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-xl shadow-md">
+              <button type="button" id="btnGasLayerStreet" onclick="setGasMapBaseLayer('street')" title="Switch to OpenStreetMap Street View" class="inline-flex items-center gap-1 text-xs font-bold text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer">
+                <svg id="iconGasLayerStreet" class="w-3.5 h-3.5 text-[#374151] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                <span>Street</span>
+              </button>
+
+              <button type="button" id="btnGasLayerSwitch" role="switch" aria-checked="false" aria-label="Toggle between Street view and Satellite view" onclick="toggleGasMapBaseLayer()" title="Switch to Satellite View" class="relative inline-flex h-5 w-10 shrink-0 items-center rounded-full border bg-[#374151] border-slate-700 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#374151]/30">
+                <span id="gasLayerSwitchThumb" class="inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform translate-x-0.5"></span>
+              </button>
+
+              <button type="button" id="btnGasLayerSatellite" onclick="setGasMapBaseLayer('satellite')" title="Switch to Esri World Imagery Satellite View" class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer">
+                <svg id="iconGasLayerSatellite" class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                <span>Satellite</span>
+              </button>
+            </div>
+
+            <!-- Bottom-Left Floating GPS & Routing Action Bar -->
+            <div class="absolute bottom-4 left-3 z-[450] flex flex-wrap items-center gap-2">
+              <button type="button" id="btnGasLocateMe" onclick="locateUserOnGasMap()" title="Continuously track my live GPS location and heading" class="px-3 py-2 text-xs font-semibold bg-white/95 hover:bg-white text-slate-900 border border-slate-300 rounded-lg shadow-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3m10-10h-3M5 12H2"/></svg>
+                <span id="btnGasLocateMeLabel">Locate Me</span>
+              </button>
+
+              <button type="button" id="btnGasRecenter" onclick="recenterGasGps()" title="Re-center map on my live GPS location" class="hidden px-3 py-2 text-xs font-semibold bg-white/95 hover:bg-white text-blue-700 border border-blue-300 rounded-lg shadow-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                <span>Re-center</span>
+              </button>
+
+              <button type="button" id="btnGasStopGps" onclick="stopGasLiveTracking()" title="Pause live GPS tracking" class="hidden px-2.5 py-2 text-xs font-semibold bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg shadow-md transition-colors inline-flex items-center gap-1 whitespace-nowrap cursor-pointer">
+                <span>Stop GPS</span>
+              </button>
+
+              <button type="button" id="btnGasPickStart" onclick="togglePickStartOnGasMap()" title="Click anywhere on the map to set a custom starting point for directions" class="px-3 py-2 text-xs font-semibold bg-white/95 hover:bg-white text-slate-800 border border-slate-300 rounded-lg shadow-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+                <span id="btnGasPickStartLabel">Pick Start</span>
+              </button>
+
+              <button type="button" id="btnGasClearRoute" onclick="clearGasMapRoute()" title="Clear active route and start marker" class="hidden px-3 py-2 text-xs font-semibold bg-white/95 hover:bg-red-50 text-red-700 border border-red-200 rounded-lg shadow-md transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                <span>Clear Route</span>
+              </button>
+            </div>
+
+            <!-- Non-blocking GPS / Routing Toast Banner -->
+            <div id="mapStatusBanner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-[500] w-[92%] max-w-md pointer-events-auto">
+              <div id="mapStatusCard" class="rounded-xl border border-amber-300 bg-amber-50/95 text-amber-950 shadow-lg px-3.5 py-2.5 text-xs flex items-start justify-between gap-2.5">
+                <div class="flex items-start gap-2 min-w-0">
+                  <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01"/></svg>
+                  <div class="space-y-1.5">
+                    <p id="mapStatusText" class="font-medium leading-snug"></p>
+                    <div id="mapStatusFallbackActions" class="hidden flex flex-wrap items-center gap-2 pt-0.5">
+                      <button type="button" onclick="enablePickStartFromBanner()" class="px-2.5 py-1 text-[11px] font-semibold bg-white border border-amber-400 text-amber-950 rounded-md hover:bg-amber-100 cursor-pointer">Pick Start on Map</button>
+                      <button type="button" onclick="useFallbackOriginOnGasMap()" class="px-2.5 py-1 text-[11px] font-semibold bg-[#374151] text-white rounded-md hover:bg-[#1f2937] cursor-pointer">Route from Brikama Center</button>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" id="btnDismissMapStatus" onclick="hideGasMapStatus()" class="p-0.5 rounded hover:bg-black/5 shrink-0 cursor-pointer" aria-label="Dismiss message">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div id="mapEmptyOverlay" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-[440] w-[92%] max-w-lg">
+              <div class="bg-white/95 border border-amber-300 rounded-xl shadow-lg px-4 py-3 flex items-start gap-3">
+                <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                <div class="text-xs">
+                  <p id="mapEmptyTitle" class="font-bold text-gray-900">No Mappable Google Plus Codes</p>
+                  <p id="mapEmptyDesc" class="text-gray-600 mt-0.5">No properties matching the current zone or filter have valid Google Plus Codes. Map remains centered on Greater Banjul / Brikama.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Turn-by-Turn Instructions Side Drawer -->
+          <aside id="mapDirectionsPanel" aria-label="Turn-by-turn directions" class="hidden border-t lg:border-t-0 lg:border-l border-slate-200 bg-white flex flex-col max-h-[380px] lg:max-h-[560px]">
+            <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                  <svg class="w-3.5 h-3.5 text-blue-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                  <span>Turn-by-Turn Directions</span>
+                </div>
+                <p id="mapDirectionsTarget" class="text-[11px] text-slate-600 mt-0.5 truncate"></p>
+              </div>
+              <button type="button" onclick="clearGasMapRoute()" class="px-2 py-1 text-[11px] font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-md whitespace-nowrap shrink-0 cursor-pointer">
+                Clear Route
+              </button>
+            </div>
+            <div id="mapLiveStepBanner" class="hidden px-4 py-2.5 border-b text-xs"></div>
+            <div class="px-4 py-2.5 border-b border-slate-200 bg-white flex items-center justify-between gap-3 text-xs">
+              <div>
+                <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-500 block">Distance &amp; Est. Drive</span>
+                <span id="mapDirectionsSummary" class="font-mono font-bold tabular-nums text-slate-900">--</span>
+              </div>
+              <button type="button" onclick="enablePickStartFromDirections()" class="px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-md whitespace-nowrap shrink-0 cursor-pointer">
+                Change Start
+              </button>
+            </div>
+            <ol id="mapDirectionsSteps" class="flex-1 overflow-y-auto divide-y divide-slate-100"></ol>
+          </aside>
+        </div>
+      </div>
+    </section>
+
     <!-- ==================== SECTION 3: SETTINGS (MANAGER ONLY) ==================== -->
     <section id="sectionSettings" class="hidden space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-200">
@@ -522,9 +601,6 @@
           <h2 class="text-lg font-bold text-gray-900">Manager Control Center: Staff, Activity Log &amp; Regulations</h2>
           <p class="text-xs text-gray-500 mt-0.5">Assign collectors to collection zones, review recorded payments &amp; property updates, and configure rating tariffs</p>
         </div>
-        <button type="button" onclick="openStaffEditorModal()" class="btn-bac-primary text-xs">
-          + Add Staff / Collector
-        </button>
       </div>
 
       <!-- Settings Sub-Navigation Tabs -->
@@ -537,9 +613,14 @@
       <!-- Sub-tab 1: Staff & Zone Assignment Table -->
       <div id="settingsStaffTab" class="space-y-4">
         <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <div class="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between">
-            <h3 class="text-sm font-bold text-gray-900">Staff Accounts &amp; Collector Zone Assignments</h3>
-            <span class="text-xs text-gray-500">Synced with Google Sheet &ldquo;Staff&rdquo; tab</span>
+          <div class="px-5 py-3.5 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-gray-900">Staff Accounts &amp; Collector Zone Assignments</h3>
+              <span class="text-xs text-gray-500">Synced with Google Sheet &ldquo;Staff&rdquo; tab</span>
+            </div>
+            <button type="button" onclick="openStaffEditorModal()" class="btn-bac-primary text-xs whitespace-nowrap shrink-0">
+              + Add Staff / Collector
+            </button>
           </div>
           <div class="overflow-x-auto">
             <table class="ledger-table">
@@ -803,10 +884,6 @@
                 <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                 <span>Download PDF to Device</span>
               </button>
-              <button type="button" onclick="archiveActiveDocument('demand_note')" class="w-full text-left px-3.5 py-2 text-xs font-medium hover:bg-gray-100 flex items-center gap-2.5 border-t border-gray-100 mt-1 pt-2">
-                <svg class="w-4 h-4 text-emerald-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
-                <span>Save PDF to Drive</span>
-              </button>
             </div>
           </div>
           <button type="button" onclick="closeModal('demandNoteModal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">&times;</button>
@@ -849,9 +926,14 @@
   <!-- MODAL 3: OFFICIAL BAC GENERAL TAX RECEIPT (GTR) MODAL -->
   <div id="receiptModal" class="modal-backdrop hidden">
     <div class="modal-box max-w-2xl">
-      <div class="modal-header no-print">
+      <div class="modal-header no-print flex-wrap gap-2">
         <h3 class="font-bold text-gray-900 text-sm">Official General Tax Receipt (GTR)</h3>
         <div class="flex items-center gap-2">
+          <button type="button" id="btnGenerateReceiptQr" onclick="generateGasReceiptVerificationQr()" title="Generate a scannable QR code linking to the simulated public verification URL" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#374151] bg-[#374151] hover:bg-[#1f2937] text-white shadow-xs transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path stroke-linecap="round" stroke-linejoin="round" d="M14 14h3v3h-3zM20 14v3h-3M14 20h6v-3"/></svg>
+            <span id="btnGenerateReceiptQrLabel">Generate QR Code</span>
+          </button>
+
           <div id="receiptShareWrap" class="relative inline-block text-left">
             <button type="button" id="btnShareReceipt" onclick="toggleDocShareMenu('receipt', event)" class="btn-bac-gold text-xs py-1.5 px-3 text-gray-900 font-bold flex items-center gap-1.5">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
@@ -867,15 +949,15 @@
                 <svg class="w-4 h-4 text-gray-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                 <span>Download PDF to Device</span>
               </button>
-              <button type="button" onclick="archiveActiveDocument('receipt')" class="w-full text-left px-3.5 py-2 text-xs font-medium hover:bg-gray-100 flex items-center gap-2.5 border-t border-gray-100 mt-1 pt-2">
-                <svg class="w-4 h-4 text-emerald-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
-                <span>Save PDF to Drive</span>
-              </button>
             </div>
           </div>
           <button type="button" onclick="closeModal('receiptModal')" class="text-gray-400 hover:text-gray-600 text-lg font-bold">&times;</button>
         </div>
       </div>
+
+      <div id="receiptVerificationBar" class="hidden no-print px-5 py-2.5 bg-emerald-50 border-b border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"></div>
+
+      <div id="receiptVerificationPreview" class="hidden no-print mx-5 mt-3 p-4 rounded-xl border-2 border-emerald-300 bg-gradient-to-br from-emerald-50 via-white to-slate-50 shadow-sm text-xs"></div>
 
       <div id="receiptArchiveBanner" class="hidden no-print mx-6 mt-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2"></div>
 

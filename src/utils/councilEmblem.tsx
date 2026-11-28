@@ -22,3 +22,54 @@ export const CouncilEmblem: React.FC<EmblemProps> = ({ className = 'w-12 h-12', 
     </div>
   );
 };
+
+let transparentBacLogoPromise: Promise<string> | null = null;
+
+export function getTransparentBacLogoPng(): Promise<string> {
+  if (transparentBacLogoPromise) return transparentBacLogoPromise;
+  if (typeof document === 'undefined' || typeof Image === 'undefined') {
+    return Promise.resolve(BAC_LOGO_DATA_URL);
+  }
+
+  transparentBacLogoPromise = new Promise<string>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || 107;
+        const h = img.naturalHeight || 160;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(BAC_LOGO_DATA_URL);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        const imageData = ctx.getImageData(0, 0, w, h);
+        const data = imageData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const minChannel = Math.min(r, g, b);
+          if (minChannel >= 238) {
+            data[i + 3] = 0;
+          } else if (minChannel >= 212) {
+            const ratio = (238 - minChannel) / 26;
+            data[i + 3] = Math.round(data[i + 3] * Math.max(0, Math.min(1, ratio)));
+          }
+        }
+        ctx.putImageData(imageData, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      } catch {
+        resolve(BAC_LOGO_DATA_URL);
+      }
+    };
+    img.onerror = () => resolve(BAC_LOGO_DATA_URL);
+    img.src = BAC_LOGO_DATA_URL;
+  });
+
+  return transparentBacLogoPromise;
+}
+
